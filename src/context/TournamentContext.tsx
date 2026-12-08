@@ -3277,6 +3277,10 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const standing = poolMap[poolId]?.[rank - 1];
       if (!standing) return 'TBD';
 
+      if (standing.isManualOverride) {
+        return standing.teamId;
+      }
+
       // Wait for any unfinished 15-pt Challenge Match tied to this pool rank/team before advancing
       const pendingChallenges = tournament.matches.filter(
         (m) =>

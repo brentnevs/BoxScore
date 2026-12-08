@@ -60,6 +60,20 @@ function TournamentApp() {
   const [editTeamId, setEditTeamId] = useState<string | null>(null);
   const [teamSaveToast, setTeamSaveToast] = useState<string | null>(null);
   const [pendingAdminSwitch, setPendingAdminSwitch] = useState<boolean>(false);
+  const [adminSectionNav, setAdminSectionNav] = useState<{
+    tab: 'roster' | 'scores' | 'schedule' | 'settings' | 'backup';
+    focusTiebreakers?: boolean;
+    seq: number;
+  } | null>(null);
+
+  const handleOpenTiebreakerEditor = () => {
+    setAdminSectionNav((prev) => ({
+      tab: 'settings',
+      focusTiebreakers: true,
+      seq: (prev?.seq || 0) + 1,
+    }));
+    setActiveTab('admin');
+  };
 
   // Match highlight state when clicking from standings matrix
   const [highlightedMatchId, setHighlightedMatchId] = useState<string | null>(null);
@@ -295,6 +309,7 @@ function TournamentApp() {
             }}
             onOpenTeamModal={(tId) => setEditTeamId(tId)}
             onViewTiebreakerRules={() => setActiveTab('tiebreakers')}
+            onEditTiebreakers={handleOpenTiebreakerEditor}
             onNavigateToMatch={handleNavigateToMatch}
             onOpenExport={() => setIsExportOpen(true)}
           />
@@ -331,7 +346,9 @@ function TournamentApp() {
           <SeedingTableView onOpenTeamModal={(tId) => setEditTeamId(tId)} />
         )}
 
-        {activeTab === 'tiebreakers' && <TiebreakerRulesView />}
+        {activeTab === 'tiebreakers' && (
+          <TiebreakerRulesView onEditTiebreakers={handleOpenTiebreakerEditor} />
+        )}
 
         {activeTab === 'admin' && (
           <ConvenorAdminView
@@ -339,6 +356,7 @@ function TournamentApp() {
               if (!isPreviewMode) setScoreModalMatch(m);
             }}
             onOpenTeamModal={(tId) => setEditTeamId(tId)}
+            requestedSubTab={adminSectionNav}
           />
         )}
       </main>

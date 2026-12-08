@@ -20,6 +20,11 @@ import {
   Plus,
   Trash2,
   CheckCircle2,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  RotateCcw,
+  Sliders,
 } from 'lucide-react';
 import {
   DEFAULT_TIEBREAK_CONFIG,
@@ -36,6 +41,7 @@ interface PoolStandingsViewProps {
   onOpenScoreModal: (match: Match) => void;
   onOpenTeamModal: (teamId: string) => void;
   onViewTiebreakerRules: () => void;
+  onEditTiebreakers?: () => void;
   onNavigateToMatch?: (match: Match) => void;
   onOpenExport?: () => void;
 }
@@ -44,6 +50,7 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
   onOpenScoreModal,
   onOpenTeamModal,
   onViewTiebreakerRules,
+  onEditTiebreakers,
   onNavigateToMatch,
   onOpenExport,
 }) => {
@@ -56,6 +63,7 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
     teamsMap,
     addCustomMatch,
     deleteMatch,
+    updateTiebreakConfig,
   } = useTournament();
   const [selectedPool, setSelectedPool] = useState<PoolId | 'ALL'>('ALL');
   const [expandedAuditPool, setExpandedAuditPool] = useState<string | null>(null);
@@ -70,6 +78,10 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
   const [chError, setChError] = useState<string | null>(null);
   const [isCreatingChallenge, setIsCreatingChallenge] = useState(false);
   const [confirmDeleteChallengeId, setConfirmDeleteChallengeId] = useState<string | null>(null);
+  const [activeRankOverrideKey, setActiveRankOverrideKey] = useState<string | null>(null);
+  const [manualDraftOrder, setManualDraftOrder] = useState<string[]>([]);
+  const [manualError, setManualError] = useState<string | null>(null);
+  const [isSavingManualOrder, setIsSavingManualOrder] = useState(false);
 
   const dayOptions =
     tournament.dayLabels && tournament.dayLabels.length > 0
@@ -148,6 +160,71 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
   ) => {
     const hasTie = standings.some((s) => s.isTied);
     const auditKey = `${stage}-${poolId}`;
+    const manualStorageKey = `${stage}:${poolId}`;
+    const hasManualOverride = Boolean(
+      tiebreakConfig.manualPoolOrders?.[manualStorageKey]?.length
+    );
+
+    const openRankOverrideEditor = () => {
+      if (activeRankOverrideKey === auditKey) {
+        setActiveRankOverrideKey(null);
+        setManualError(null);
+        return;
+      }
+      setManualDraftOrder(standings.map((s) => s.teamId));
+      setManualError(null);
+      setActiveRankOverrideKey(auditKey);
+    };
+
+    const moveDraftRank = (fromIdx: number, toIdx: number) => {
+      if (toIdx < 0 || toIdx >= manualDraftOrder.length || fromIdx === toIdx) return;
+      setManualDraftOrder((prev) => {
+        const next = [...prev];
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        return next;
+      });
+    };
+
+    const handleSaveManualOrder = async () => {
+      if (manualDraftOrder.length === 0) return;
+      setManualError(null);
+      setIsSavingManualOrder(true);
+      try {
+        const currentOrders = { ...(tiebreakConfig.manualPoolOrders || {}) };
+        currentOrders[manualStorageKey] = manualDraftOrder;
+        await updateTiebreakConfig({
+          ...tiebreakConfig,
+          manualPoolOrders: currentOrders,
+        });
+        setActiveRankOverrideKey(null);
+      } catch (err: any) {
+        setManualError(err?.message || 'Unable to save manual pool rankings.');
+      } finally {
+        setIsSavingManualOrder(false);
+      }
+    };
+
+    const handleResetManualOrder = async () => {
+      setManualError(null);
+      setIsSavingManualOrder(true);
+      try {
+        const currentOrders = { ...(tiebreakConfig.manualPoolOrders || {}) };
+        delete currentOrders[manualStorageKey];
+        const nextConfig = { ...tiebreakConfig };
+        if (Object.keys(currentOrders).length > 0) {
+          nextConfig.manualPoolOrders = currentOrders;
+        } else {
+          delete nextConfig.manualPoolOrders;
+        }
+        await updateTiebreakConfig(nextConfig);
+        setActiveRankOverrideKey(null);
+      } catch (err: any) {
+        setManualError(err?.message || 'Unable to reset pool rankings.');
+      } finally {
+        setIsSavingManualOrder(false);
+      }
+    };
 
     // Head-to-Head Matrix stays strictly in 1..N slot / seed order, never re-sorted by rank
     const matrixTeams = [...standings.map((s) => s.team)].sort((a, b) => {
@@ -288,11 +365,149 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && standings.length >= 2 && (
+              <button
+                type="button"
+                onClick={openRankOverrideEditor}
+                className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1 transition-colors whitespace-nowrap ${
+                  activeRankOverrideKey === auditKey || hasManualOverride
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+                }`}
+                title="Manually override final pool rankings at any time"
+              >
+                <ArrowUpDown className="w-3 h-3" />
+                <span>
+                  {activeRankOverrideKey === auditKey
+                    ? 'Close Rank Editor'
+                    : hasManualOverride
+                    ? 'Edit Manual Ranks'
+                    : 'Override Ranks'}
+                </span>
+              </button>
+            )}
             <span className="text-[11px] bg-white/10 px-2.5 py-0.5 rounded font-mono font-semibold">
               {poolMatches.filter((m) => m.status === 'final').length} / {poolMatches.length} Final
             </span>
           </div>
         </div>
+
+        {/* Manual Pool Rank Override Editor (Available Anytime for Convenors) */}
+        {isAdmin && activeRankOverrideKey === auditKey && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-5 py-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="font-black text-t-primary flex items-center gap-1.5 text-xs uppercase tracking-wider">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Manual Pool Rankings Override ({title})</span>
+                </div>
+                <p className="text-[11px] text-slate-700 mt-0.5">
+                  Reorder teams below at any time to set exact 1st to {manualDraftOrder.length}
+                  {getOrdinal(manualDraftOrder.length).replace(/^\d+/, '')} place finishes. Overrides automatic points and tiebreakers, and updates brackets and PDFs immediately.
+                </p>
+              </div>
+              {hasManualOverride && (
+                <button
+                  type="button"
+                  disabled={isSavingManualOrder}
+                  onClick={handleResetManualOrder}
+                  className="px-2.5 py-1 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 font-bold text-[11px] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset to Auto Standings</span>
+                </button>
+              )}
+            </div>
+
+            {manualError && (
+              <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px]">
+                {manualError}
+              </div>
+            )}
+
+            <div className="bg-white border border-amber-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
+              {manualDraftOrder.map((teamId, idx) => {
+                const tm = teamsMap.get(teamId);
+                const standingRow = standings.find((s) => s.teamId === teamId);
+                if (!tm) return null;
+                return (
+                  <div
+                    key={teamId}
+                    className="px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <select
+                        aria-label={`Set manual rank for ${tm.schoolName || tm.name}`}
+                        value={idx}
+                        onChange={(e) => moveDraftRank(idx, Number(e.target.value))}
+                        className="bg-slate-100 border border-slate-300 rounded-md px-2 py-1 font-mono font-bold text-slate-900 text-xs shrink-0"
+                      >
+                        {manualDraftOrder.map((_, rIdx) => (
+                          <option key={rIdx} value={rIdx}>
+                            #{rIdx + 1}
+                          </option>
+                        ))}
+                      </select>
+                      <TeamLogo team={tm} size="sm" />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate">
+                          {tm.schoolName || tm.name}
+                        </div>
+                        {standingRow && (
+                          <div className="text-[10px] text-slate-500 font-medium">
+                            Record: {standingRow.matchesWon}-{standingRow.matchesLost} · Sets {standingRow.setsWon}-{standingRow.setsLost}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveDraftRank(idx, idx - 1)}
+                        className="p-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-30"
+                        title="Move rank up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5 text-slate-700" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === manualDraftOrder.length - 1}
+                        onClick={() => moveDraftRank(idx, idx + 1)}
+                        className="p-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-30"
+                        title="Move rank down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5 text-slate-700" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveRankOverrideKey(null);
+                  setManualError(null);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingManualOrder}
+                onClick={handleSaveManualOrder}
+                className="px-4 py-1.5 rounded-lg bg-t-primary hover-bg-t-primary-dark text-t-primary-fg font-bold shadow-2xs disabled:opacity-50"
+              >
+                {isSavingManualOrder ? 'Saving...' : 'Save Manual Rankings'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Standings Table */}
         <div className="overflow-x-auto">
@@ -422,7 +637,12 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
                                   {st.team.association}
                                 </span>
                               )}
-                              {st.isTied && st.tiebreakerReason && (
+                              {st.isManualOverride && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-900 border border-indigo-300">
+                                  Manual #{st.rank}
+                                </span>
+                              )}
+                              {!st.isManualOverride && st.isTied && st.tiebreakerReason && (
                                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300">
                                   {st.tiebreakerReason}
                                 </span>
@@ -535,8 +755,40 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
           </table>
         </div>
 
+        {/* Manual Ranking Override Active Banner */}
+        {hasManualOverride && (
+          <div className="bg-indigo-50 border-t border-indigo-200 px-4 py-2.5 text-xs text-indigo-950 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold">
+              <ArrowUpDown className="w-4 h-4 text-indigo-700 shrink-0" />
+              <span>
+                <strong>Manual Pool Ranking Active:</strong> Convenor manually set this pool finish order (overriding automatic tiebreakers).
+              </span>
+            </div>
+            {isAdmin && (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={openRankOverrideEditor}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900"
+                >
+                  Edit Order
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingManualOrder}
+                  onClick={handleResetManualOrder}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset to Auto</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Tiebreaker Explanation Banner */}
-        {hasTie && (
+        {hasTie && !hasManualOverride && (
           <div className="bg-amber-50 border-t border-amber-200 px-4 py-2.5 text-xs text-amber-900">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-start gap-2">
@@ -1181,6 +1433,16 @@ export const PoolStandingsView: React.FC<PoolStandingsViewProps> = ({
               <FileText className="w-3.5 h-3.5 text-sky-600" />
               <span>Rules &amp; Tiebreakers</span>
             </button>
+            {isAdmin && onEditTiebreakers && (
+              <button
+                type="button"
+                onClick={onEditTiebreakers}
+                className="text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Sliders className="w-3.5 h-3.5 text-t-primary" />
+                <span>Edit Tiebreakers</span>
+              </button>
+            )}
           </div>
         </div>
 

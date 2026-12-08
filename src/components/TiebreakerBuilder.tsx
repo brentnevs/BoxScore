@@ -64,8 +64,8 @@ export const TiebreakerBuilder: React.FC<TiebreakerBuilderProps> = ({
   const matchedPreset = findMatchingTiebreakPreset(value);
   const primaryMeta = POINTS_SYSTEM_META[value.pointsSystem] || POINTS_SYSTEM_META.match_wins;
 
-  // When presets are hidden (e.g. inside DesignPage's Customize drawer), open the editor immediately.
-  const [isCustomizing, setIsCustomizing] = useState<boolean>(!showPresets || !matchedPreset);
+  // Keep interactive editing controls expanded by default so convenors can immediately see and adjust rules.
+  const [isCustomizing, setIsCustomizing] = useState<boolean>(true);
   const [showMetricCatalog, setShowMetricCatalog] = useState<boolean>(false);
 
   const [newMetric, setNewMetric] = useState<TiebreakMetricKey>('point_diff');
@@ -94,7 +94,11 @@ export const TiebreakerBuilder: React.FC<TiebreakerBuilderProps> = ({
   const handleSelectPreset = (presetId: string) => {
     const found = TIEBREAK_PRESETS.find((p) => p.id === presetId);
     if (!found) return;
-    onChange(cloneTiebreakPresetConfig(found));
+    const cloned = cloneTiebreakPresetConfig(found);
+    if (value.manualPoolOrders) {
+      cloned.manualPoolOrders = value.manualPoolOrders;
+    }
+    onChange(cloned);
   };
 
   const handleMoveStep = (fromIdx: number, toIdx: number) => {
@@ -257,7 +261,7 @@ export const TiebreakerBuilder: React.FC<TiebreakerBuilderProps> = ({
         <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-xs font-bold text-slate-900">
-              {showPresets ? '2. How Ties Are Broken' : 'Current Tiebreaker Order'}
+              {showPresets ? '2. Edit Tiebreaker Rules, Priority & Scopes' : 'Current Tiebreaker Order'}
               {matchedPreset ? ` · ${matchedPreset.shortLabel}` : ' · Custom Rules'}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">
@@ -278,7 +282,7 @@ export const TiebreakerBuilder: React.FC<TiebreakerBuilderProps> = ({
               className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
               <Sliders className="w-3.5 h-3.5" />
-              <span>{isCustomizing ? 'Done Customizing' : 'Customize Rules'}</span>
+              <span>{isCustomizing ? 'Compact View' : 'Edit Rules & Order'}</span>
             </button>
           )}
         </div>

@@ -120,6 +120,7 @@ export interface TiebreakConfig {
   allowPartialResolution: boolean;
   restartOnPartial?: boolean;
   playoffSetAdvisory: boolean;
+  manualPoolOrders?: Record<string, string[]>;
 }
 
 export interface RuleSection {
@@ -314,6 +315,7 @@ export interface TeamStanding {
   rank: number;
   tiebreakerReason?: string;
   isTied?: boolean;
+  isManualOverride?: boolean;
   tiebreakMath?: TiebreakMathData;
   advancementStatus: AdvancementStatus;
   clinchedRank?: number | null;

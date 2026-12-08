@@ -6,7 +6,8 @@ import {
 } from '../context/TournamentContext';
 import { formatCurrencyCents } from '../types/billing';
 import { ScoreBoxMark } from './ScoreBoxBrand';
-import { ArrowRight, Check, CreditCard, Mail, ShieldCheck, Trophy } from 'lucide-react';
+import { ConvenorManualModal } from './ConvenorManualModal';
+import { ArrowRight, BookOpen, Check, CreditCard, Mail, ShieldCheck, Trophy } from 'lucide-react';
 import heroArenaImg from '../assets/images/stock_arena_hero.jpg';
 import courtsideTabletImg from '../assets/images/stock_courtside_tablet.jpg';
 import teamHuddleImg from '../assets/images/stock_team_huddle.jpg';
@@ -99,6 +100,8 @@ export const HomePage: React.FC = () => {
     openSiteAdminSettings,
   } = useTournament();
 
+  const [isManualOpen, setIsManualOpen] = useState(false);
+
   const scrollToId = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -161,6 +164,13 @@ export const HomePage: React.FC = () => {
               className="hover:text-[#0b2341] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               Pricing
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsManualOpen(true)}
+              className="hover:text-[#0b2341] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Manual
             </button>
             {isAuthenticated && (
               <button
@@ -232,13 +242,21 @@ export const HomePage: React.FC = () => {
                 >
                   View Pricing
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setIsManualOpen(true)}
+                  className="px-4 py-3 text-sm font-semibold text-sky-700 hover:text-[#0b2341] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  <span>Convenor Manual</span>
+                </button>
               </div>
             </div>
 
             <div className="lg:col-span-6 flex">
               <EditorialPhoto
                 src={heroArenaImg}
-                alt="Packed indoor athletic arena during a championship volleyball match"
+                alt="High-flying men's indoor volleyball spiker soaring over the net against a triple block in front of a packed arena crowd"
                 aspectClass="aspect-16/10 lg:aspect-auto lg:min-h-[380px] lg:h-full"
                 fallbackTitle="ScoreBox Live Championships"
                 fallbackSubtitle="Pools, brackets, court assignments, and instant spectator scoreboards."
@@ -290,7 +308,7 @@ export const HomePage: React.FC = () => {
               <article className="space-y-3">
                 <EditorialPhoto
                   src={courtsideTabletImg}
-                  alt="Mounted courtside tablets on the official referee stand beside the net"
+                  alt="Modern indoor gymnasium hardwood court with illuminated digital scoreboard and bleachers"
                   aspectClass="aspect-4/3"
                   fallbackTitle="Courtside Live Scoring"
                   fallbackSubtitle="Submit sets individually or mark final matches with automatic bracket advancement."
@@ -306,7 +324,7 @@ export const HomePage: React.FC = () => {
               <article className="space-y-3">
                 <EditorialPhoto
                   src={teamHuddleImg}
-                  alt="Coach addressing volleyball athletes in a gymnasium huddle with spectators nearby"
+                  alt="Families and spectators in packed gymnasium bleachers watching an indoor volleyball tournament match"
                   aspectClass="aspect-4/3"
                   fallbackTitle="Spectator Live Links"
                   fallbackSubtitle="Zero-login mobile access for coaches, athletes, and families."
@@ -322,7 +340,7 @@ export const HomePage: React.FC = () => {
               <article className="space-y-3">
                 <EditorialPhoto
                   src={championshipWinImg}
-                  alt="Athletes celebrating a championship final victory on center court"
+                  alt="Official yellow and blue indoor volleyball resting on the white boundary line of a championship court"
                   aspectClass="aspect-4/3"
                   fallbackTitle="Ranked Tiebreakers"
                   fallbackSubtitle="Automatic OFSAA/FIVB or custom ranked tiebreaker resolution."
@@ -331,7 +349,7 @@ export const HomePage: React.FC = () => {
                   Ranked Custom Tiebreakers
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  Select and rank any tiebreaker steps—pool-wide, tournament-wide, or tied teams only—with transparent audit breakdowns.
+                  Select and rank any tiebreaker steps (pool-wide, tournament-wide, or tied teams only) with transparent audit breakdowns.
                 </p>
               </article>
             </div>
@@ -577,6 +595,15 @@ export const HomePage: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setIsManualOpen(true)}
+              className="hover:text-[#0b2341] font-semibold text-slate-700 transition-colors flex items-center gap-1.5"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-sky-700" />
+              <span>Convenor Manual</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => openStudioSection('create')}
               className="hover:text-[#0b2341] font-semibold text-slate-700 transition-colors"
             >
@@ -596,6 +623,11 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      <ConvenorManualModal
+        isOpen={isManualOpen}
+        onClose={() => setIsManualOpen(false)}
+      />
     </div>
   );
 };

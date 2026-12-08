@@ -1858,6 +1858,37 @@ export function calculatePoolStandings(
     };
   }
 
+  const manualOverrideKey = `${normalizedOpts.stage}:${poolId}`;
+  const manualOrderIds = normalizedOpts.tiebreakConfig?.manualPoolOrders?.[manualOverrideKey];
+  const hasManualOrder = Array.isArray(manualOrderIds) && manualOrderIds.length > 0;
+
+  if (hasManualOrder) {
+    const rankById = new Map<string, number>();
+    manualOrderIds.forEach((id, idx) => {
+      if (id && !rankById.has(id)) {
+        rankById.set(id, idx);
+      }
+    });
+    const orderedManual = finalOrdered
+      .filter((s) => rankById.has(s.teamId))
+      .sort((a, b) => (rankById.get(a.teamId) ?? 9999) - (rankById.get(b.teamId) ?? 9999));
+    const remainingTeams = finalOrdered.filter((s) => !rankById.has(s.teamId));
+    finalOrdered.splice(0, finalOrdered.length, ...orderedManual, ...remainingTeams);
+
+    finalOrdered.forEach((item, idx) => {
+      item.isManualOverride = true;
+      item.tiebreakerReason = `Manual Override (#${idx + 1})`;
+      item.tiebreakMath = {
+        ...(item.tiebreakMath || {}),
+        decidingCriterion: 'Convenor Manual Override',
+        decidingStatLabel: 'Manual Rank',
+        explanation: `Convenor manually assigned ${getOrdinal(idx + 1)} place in ${
+          normalizedOpts.stage === 'repool' ? `Re-Pool ${poolId}` : `Pool ${poolId}`
+        }.`,
+      };
+    });
+  }
+
   const clinching = evaluateClinchingCertainty(
     finalOrdered.map((f) => f.team),
     poolMatches,
@@ -1889,6 +1920,32 @@ export function calculatePoolStandings(
   finalOrdered.forEach((item, index) => {
     const rankNum = index + 1;
     item.rank = rankNum;
+
+    if (hasManualOrder) {
+      const advOpts: AdvancementThresholdOptions = normalizedOpts.advancement;
+      const champCount = advOpts.champCount ?? 2;
+      const consolCount = advOpts.consolCount ?? 2;
+      const isPoolOnly = Boolean(advOpts.isPoolOnly);
+      const isRepoolFormat = Boolean(
+        advOpts.isRepoolFormat && !(normalizedOpts.stage === 'repool' || advOpts.isRepoolStage)
+      );
+      const champStatus: AdvancementStatus = isRepoolFormat ? 'champ_repool' : 'championship_qf';
+      const consolStatus: AdvancementStatus = isRepoolFormat ? 'consol_repool' : 'consolation_qf';
+
+      if (isPoolOnly) {
+        item.advancementStatus = rankNum === 1 ? champStatus : 'eliminated';
+      } else if (rankNum <= champCount) {
+        item.advancementStatus = champStatus;
+      } else if (consolCount > 0 && rankNum <= champCount + consolCount) {
+        item.advancementStatus = consolStatus;
+      } else {
+        item.advancementStatus = 'eliminated';
+      }
+      item.clinchedRank = rankNum;
+      item.isClinched = true;
+      return;
+    }
+
     const cert = clinching.get(item.teamId);
     const isBlockedByChallenge =
       contestedTeamIds.has(item.teamId) ||

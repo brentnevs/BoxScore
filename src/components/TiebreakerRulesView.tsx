@@ -23,7 +23,13 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 
-export const TiebreakerRulesView: React.FC = () => {
+interface TiebreakerRulesViewProps {
+  onEditTiebreakers?: () => void;
+}
+
+export const TiebreakerRulesView: React.FC<TiebreakerRulesViewProps> = ({
+  onEditTiebreakers,
+}) => {
   const { tournament, isAdmin, updateRulesContent } = useTournament();
   const rules = tournament.rulesContent || DEFAULT_RULES_CONTENT;
   const tbConfig = tournament.tiebreakConfig || DEFAULT_TIEBREAK_CONFIG;
@@ -322,16 +328,28 @@ export const TiebreakerRulesView: React.FC = () => {
           {/* Right Column: Live Active Tiebreaker & Standings Rules */}
           <div className="lg:col-span-5 space-y-4">
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-              <div className="bg-t-primary text-t-primary-fg px-5 py-3.5 border-b-2 border-t-accent flex items-center gap-2">
-                <ListOrdered className="w-4 h-4 text-t-accent shrink-0" />
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-wider">
-                    Active Tiebreaker Protocol
-                  </h3>
-                  <p className="text-[11px] opacity-85">
-                    Applied automatically to live pool standings
-                  </p>
+              <div className="bg-t-primary text-t-primary-fg px-5 py-3.5 border-b-2 border-t-accent flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ListOrdered className="w-4 h-4 text-t-accent shrink-0" />
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider">
+                      Active Tiebreaker Protocol
+                    </h3>
+                    <p className="text-[11px] opacity-85">
+                      Applied automatically to live pool standings
+                    </p>
+                  </div>
                 </div>
+                {isAdmin && onEditTiebreakers && (
+                  <button
+                    type="button"
+                    onClick={onEditTiebreakers}
+                    className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <Edit3 className="w-3 h-3 text-t-accent" />
+                    <span>Edit Rules</span>
+                  </button>
+                )}
               </div>
 
               <div className="p-5 space-y-4 text-xs">

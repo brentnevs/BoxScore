@@ -44,6 +44,7 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Calendar,
   Check,
   CheckCircle2,
@@ -71,6 +72,7 @@ import {
   UploadCloud,
   Users,
 } from 'lucide-react';
+import { ConvenorManualModal } from './ConvenorManualModal';
 
 async function compressLogoFile(file: File): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -252,8 +254,9 @@ export const DesignPage: React.FC = () => {
   const [isSubmittingBilling, setIsSubmittingBilling] = useState<boolean>(false);
   const [billingNotice, setBillingNotice] = useState<{ text: string; error?: boolean } | null>(null);
 
-  // Auth action state
+  // Auth & manual modal state
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isManualOpen, setIsManualOpen] = useState(false);
 
   // Create Tournament Studio state (hydrated from createStudioDraft when returning from Setup Preview)
   const [name, setName] = useState(createStudioDraft?.name ?? 'Autumn Classic Invitational');
@@ -981,6 +984,13 @@ export const DesignPage: React.FC = () => {
             >
               My Tournaments
             </button>
+            <button
+              type="button"
+              onClick={() => setIsManualOpen(true)}
+              className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0 py-1 hover:underline underline-offset-4"
+            >
+              Manual
+            </button>
             {isSuperAdmin && (
               <button
                 type="button"
@@ -1061,6 +1071,14 @@ export const DesignPage: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsManualOpen(true)}
+                className="px-3.5 py-2 text-xs font-bold text-[#0b2341] bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-sky-700" />
+                <span>Convenor Manual</span>
+              </button>
               {isAuthenticated && (
                 <button
                   type="button"
@@ -3348,6 +3366,13 @@ export const DesignPage: React.FC = () => {
             >
               My Tournaments
             </button>
+            <button
+              type="button"
+              onClick={() => setIsManualOpen(true)}
+              className="hover:text-slate-900 transition-colors"
+            >
+              Convenor Manual
+            </button>
             {isSuperAdmin && (
               <button
                 type="button"
@@ -3360,6 +3385,12 @@ export const DesignPage: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      <ConvenorManualModal
+        isOpen={isManualOpen}
+        onClose={() => setIsManualOpen(false)}
+        initialSection="design"
+      />
     </div>
   );
 };

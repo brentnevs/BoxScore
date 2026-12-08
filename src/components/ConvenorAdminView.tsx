@@ -29,6 +29,7 @@ import { DEFAULT_DAY_LABELS, DEFAULT_RULES_CONTENT, getStructureForFormat } from
 import { TeamLogo } from './TeamLogo';
 import { GymSelector } from './GymSelector';
 import { TimeSelector } from './TimeSelector';
+import { ConvenorManualModal, ManualSectionId } from './ConvenorManualModal';
 import {
   Sparkles,
   Upload,
@@ -146,11 +147,17 @@ async function compressBrandLogoFile(file: File): Promise<string> {
 interface ConvenorAdminViewProps {
   onOpenScoreModal: (match: Match) => void;
   onOpenTeamModal: (teamId: string) => void;
+  requestedSubTab?: {
+    tab: 'roster' | 'scores' | 'schedule' | 'settings' | 'backup';
+    focusTiebreakers?: boolean;
+    seq: number;
+  } | null;
 }
 
 export const ConvenorAdminView: React.FC<ConvenorAdminViewProps> = ({
   onOpenScoreModal,
   onOpenTeamModal,
+  requestedSubTab,
 }) => {
   const {
     tournament,
@@ -192,10 +199,33 @@ export const ConvenorAdminView: React.FC<ConvenorAdminViewProps> = ({
   } = useTournament();
 
   const [copiedSpectatorUrl, setCopiedSpectatorUrl] = useState(false);
+  const [isManualOpen, setIsManualOpen] = useState(false);
 
   const [activeAdminTab, setActiveAdminTab] = useState<
     'roster' | 'scores' | 'schedule' | 'settings' | 'backup'
   >('roster');
+  const tiebreakersCardRef = React.useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!requestedSubTab) return;
+    setActiveAdminTab(requestedSubTab.tab);
+    if (requestedSubTab.focusTiebreakers) {
+      setTimeout(() => {
+        tiebreakersCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  }, [requestedSubTab]);
+
+  const manualSectionForTab: ManualSectionId =
+    activeAdminTab === 'roster'
+      ? 'roster'
+      : activeAdminTab === 'scores'
+      ? 'scoring'
+      : activeAdminTab === 'schedule'
+      ? 'schedule'
+      : activeAdminTab === 'settings'
+      ? 'branding'
+      : 'sharing';
 
   const [actionBanner, setActionBanner] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -820,8 +850,17 @@ export const ConvenorAdminView: React.FC<ConvenorAdminViewProps> = ({
           </div>
         </div>
 
-        {/* Quick Demo Trigger with 2-step inline confirm */}
+        {/* Quick Manual & Demo Trigger with 2-step inline confirm */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsManualOpen(true)}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 text-t-primary-fg border border-white/25 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-t-accent" />
+            <span>Convenor Manual</span>
+          </button>
+
           {confirmLoadDemo ? (
             <div className="flex items-center gap-1.5 bg-white/15 border border-white/25 rounded-xl p-1.5">
               <button
@@ -2752,7 +2791,10 @@ export const ConvenorAdminView: React.FC<ConvenorAdminViewProps> = ({
           </div>
 
           {/* Points System & Tiebreaker Configurator (Full Width for Easy Step Scanning) */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
+          <div
+            ref={tiebreakersCardRef}
+            className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div>
                 <h3 className="text-sm font-black text-t-primary uppercase tracking-wider flex items-center gap-2">
@@ -3201,6 +3243,11 @@ export const ConvenorAdminView: React.FC<ConvenorAdminViewProps> = ({
           )}
         </div>
       )}
+      <ConvenorManualModal
+        isOpen={isManualOpen}
+        onClose={() => setIsManualOpen(false)}
+        initialSection={manualSectionForTab}
+      />
     </div>
   );
 };
