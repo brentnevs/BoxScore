@@ -18,6 +18,7 @@ import { AdminScoreModal } from './components/AdminScoreModal';
 import { AdminTeamModal } from './components/AdminTeamModal';
 import { ExportResultsModal } from './components/ExportResultsModal';
 import { ShareModal } from './components/ShareModal';
+import { RequestKeyModal } from './components/RequestKeyModal';
 import { Match, PoolId } from './types/tournament';
 import { ShieldCheck, Lock, CheckCircle2, Home, Trophy, Eye, UploadCloud, Save, SlidersHorizontal, KeyRound, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -50,6 +51,7 @@ function TournamentApp() {
   const [isLaunchKeyModalOpen, setIsLaunchKeyModalOpen] = useState(false);
   const [previewLaunchKey, setPreviewLaunchKey] = useState('');
   const [launchKeyModalError, setLaunchKeyModalError] = useState<string | null>(null);
+  const [isRequestKeyOpen, setIsRequestKeyOpen] = useState(false);
 
   const handleTriggerUploadLive = async () => {
     setUploadError(null);
@@ -545,13 +547,14 @@ function TournamentApp() {
 
             <p className="text-xs text-slate-600 leading-relaxed">
               Enter your single-use launch key to publish this tournament live. Need a key?{' '}
-              <a
-                href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
-                className="font-semibold text-sky-700 hover:underline"
+              <button
+                type="button"
+                onClick={() => setIsRequestKeyOpen(true)}
+                className="font-semibold text-sky-700 hover:underline cursor-pointer"
               >
                 Request key
-              </a>{' '}
-              (emails brent.nevills@sccdsb.net).
+              </button>
+              .
             </p>
 
             <div>
@@ -602,6 +605,11 @@ function TournamentApp() {
           </form>
         </div>
       )}
+
+      <RequestKeyModal
+        isOpen={isRequestKeyOpen}
+        onClose={() => setIsRequestKeyOpen(false)}
+      />
 
       {teamSaveToast && (
         <div

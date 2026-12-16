@@ -60,6 +60,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ConvenorManualModal } from './ConvenorManualModal';
+import { RequestKeyModal } from './RequestKeyModal';
 
 async function compressLogoFile(file: File): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -212,9 +213,10 @@ export const DesignPage: React.FC = () => {
   } | null>(null);
   const [isCheckingKey, setIsCheckingKey] = useState<boolean>(false);
 
-  // Auth & manual modal state
+  // Auth & modal state
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isManualOpen, setIsManualOpen] = useState(false);
+  const [isRequestKeyOpen, setIsRequestKeyOpen] = useState(false);
 
   // Create Tournament Studio state (hydrated from createStudioDraft when returning from Setup Preview)
   const [name, setName] = useState(createStudioDraft?.name ?? 'Autumn Classic Invitational');
@@ -1340,12 +1342,13 @@ export const DesignPage: React.FC = () => {
                             <KeyRound className="w-3.5 h-3.5 text-sky-700" />
                             <span>Tournament Launch Key</span>
                           </label>
-                          <a
-                            href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
-                            className="text-[11px] font-semibold text-sky-700 hover:underline"
+                          <button
+                            type="button"
+                            onClick={() => setIsRequestKeyOpen(true)}
+                            className="text-[11px] font-semibold text-sky-700 hover:underline cursor-pointer"
                           >
                             Request key
-                          </a>
+                          </button>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <input
@@ -1436,12 +1439,13 @@ export const DesignPage: React.FC = () => {
 
                     <p className="text-[11px] text-slate-500 text-center leading-relaxed">
                       Need a launch key?{' '}
-                      <a
-                        href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
-                        className="font-semibold text-[#0b2341] hover:underline"
+                      <button
+                        type="button"
+                        onClick={() => setIsRequestKeyOpen(true)}
+                        className="font-semibold text-[#0b2341] hover:underline cursor-pointer"
                       >
                         Request key
-                      </a>{' '}
+                      </button>{' '}
                       (new key required for each tournament).
                     </p>
                   </div>
@@ -1565,12 +1569,13 @@ export const DesignPage: React.FC = () => {
                             placeholder="Enter launch key (SB-XXXX-XXXX)"
                             className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-[#0b2341] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white"
                           />
-                          <a
-                            href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
-                            className="text-[11px] font-semibold text-sky-700 hover:underline whitespace-nowrap shrink-0"
+                          <button
+                            type="button"
+                            onClick={() => setIsRequestKeyOpen(true)}
+                            className="text-[11px] font-semibold text-sky-700 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             Request key
-                          </a>
+                          </button>
                         </div>
                       )}
 
@@ -2020,6 +2025,11 @@ export const DesignPage: React.FC = () => {
         isOpen={isManualOpen}
         onClose={() => setIsManualOpen(false)}
         initialSection="design"
+      />
+
+      <RequestKeyModal
+        isOpen={isRequestKeyOpen}
+        onClose={() => setIsRequestKeyOpen(false)}
       />
     </div>
   );
