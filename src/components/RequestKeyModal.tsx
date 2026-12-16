@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
-import { Check, Copy, ExternalLink, KeyRound, Mail, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, KeyRound, X } from 'lucide-react';
 
-export const REQUEST_KEY_EMAIL = 'brent.nevills@sccdsb.net';
+export const REQUEST_KEY_EMAIL = 'brent.nevills@gmail.com';
 export const REQUEST_KEY_SUBJECT = 'ScoreBox - Requesting Key';
-export const REQUEST_KEY_MAILTO = `mailto:${REQUEST_KEY_EMAIL}?subject=${encodeURIComponent(
-  REQUEST_KEY_SUBJECT
-)}`;
 
 const GMAIL_COMPOSE_URL = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
   REQUEST_KEY_EMAIL
@@ -66,38 +63,26 @@ export const RequestKeyModal: React.FC<RequestKeyModalProps> = ({ isOpen, onClos
         </p>
 
         {/* Compose Options */}
-        <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <a
-            href={REQUEST_KEY_MAILTO}
+            href={GMAIL_COMPOSE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-2.5 px-4 rounded-xl bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            className="py-2.5 px-3 rounded-xl bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
           >
-            <Mail className="w-4 h-4 text-sky-400" />
-            <span>Open Default Email App</span>
+            <span>Open in Gmail</span>
+            <ExternalLink className="w-3.5 h-3.5 text-sky-400" />
           </a>
 
-          <div className="grid grid-cols-2 gap-2">
-            <a
-              href={GMAIL_COMPOSE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0b2341] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <span>Open in Gmail</span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
-            </a>
-
-            <a
-              href={OUTLOOK_COMPOSE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0b2341] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <span>Open in Outlook</span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
-            </a>
-          </div>
+          <a
+            href={OUTLOOK_COMPOSE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0b2341] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <span>Open in Outlook</span>
+            <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+          </a>
         </div>
 
         {/* Manual Copy Fallback */}
