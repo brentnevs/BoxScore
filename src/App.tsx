@@ -544,14 +544,14 @@ function TournamentApp() {
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Enter your single-use launch key to publish this tournament live. Need a key? Contact{' '}
+              Enter your single-use launch key to publish this tournament live. Need a key?{' '}
               <a
-                href="mailto:brent.nevills@gmail.com?subject=ScoreBox%20Tournament%20Launch%20Key"
+                href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
                 className="font-semibold text-sky-700 hover:underline"
               >
-                brent.nevills@gmail.com
-              </a>
-              .
+                Request key
+              </a>{' '}
+              (emails brent.nevills@sccdsb.net).
             </p>
 
             <div>

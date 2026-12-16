@@ -1341,7 +1341,7 @@ export const DesignPage: React.FC = () => {
                             <span>Tournament Launch Key</span>
                           </label>
                           <a
-                            href="mailto:brent.nevills@gmail.com?subject=ScoreBox%20Tournament%20Launch%20Key"
+                            href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
                             className="text-[11px] font-semibold text-sky-700 hover:underline"
                           >
                             Request key
@@ -1435,12 +1435,12 @@ export const DesignPage: React.FC = () => {
                     </div>
 
                     <p className="text-[11px] text-slate-500 text-center leading-relaxed">
-                      Need a launch key? Contact{' '}
+                      Need a launch key?{' '}
                       <a
-                        href="mailto:brent.nevills@gmail.com"
+                        href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
                         className="font-semibold text-[#0b2341] hover:underline"
                       >
-                        brent.nevills@gmail.com
+                        Request key
                       </a>{' '}
                       (new key required for each tournament).
                     </p>
@@ -1565,6 +1565,12 @@ export const DesignPage: React.FC = () => {
                             placeholder="Enter launch key (SB-XXXX-XXXX)"
                             className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-[#0b2341] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white"
                           />
+                          <a
+                            href="mailto:brent.nevills@sccdsb.net?subject=ScoreBox%20-%20Requesting%20Key"
+                            className="text-[11px] font-semibold text-sky-700 hover:underline whitespace-nowrap shrink-0"
+                          >
+                            Request key
+                          </a>
                         </div>
                       )}
 
