@@ -39,7 +39,6 @@ import {
   BookOpen,
   Calendar,
   Check,
-  CheckCircle2,
   Copy,
   ExternalLink,
   Eye,
@@ -47,7 +46,6 @@ import {
   Link2,
   LogIn,
   LogOut,
-  Mail,
   MapPin,
   Palette,
   Plus,
@@ -159,17 +157,11 @@ export const DesignPage: React.FC = () => {
   const {
     isAuthenticated,
     isSuperAdmin,
-    canCreateTournament,
-    licenseBlockReason,
     siteDefaults,
-    myLeague,
-    myCreatorRecord,
     openSiteAdminSettings,
     goHome,
     designSectionTarget,
     clearDesignSectionTarget,
-    designPlanTarget,
-    clearDesignPlanTarget,
     userEmail,
     userDisplayName,
     convenorUid,
@@ -192,13 +184,11 @@ export const DesignPage: React.FC = () => {
     resumePreviewDraft,
     deletePreviewDraft,
     uploadPreviewDraft,
-    previewReturnToBilling,
-    clearPreviewReturnToBilling,
+    validateLaunchKey,
   } = useTournament();
 
   const createSectionRef = useRef<HTMLElement | null>(null);
   const mySectionRef = useRef<HTMLElement | null>(null);
-  const billingSectionRef = useRef<HTMLDivElement | null>(null);
   const hasEditedDefaultsRef = useRef<boolean>(Boolean(createStudioDraft));
 
   // My Tournaments filter & search state
@@ -212,7 +202,15 @@ export const DesignPage: React.FC = () => {
   const [uploadingDraftId, setUploadingDraftId] = useState<string | null>(null);
   const [confirmDeleteDraftId, setConfirmDeleteDraftId] = useState<string | null>(null);
   const [draftActionError, setDraftActionError] = useState<string | null>(null);
-  const [copiedEmail, setCopiedEmail] = useState<boolean>(false);
+  const [draftLaunchKeys, setDraftLaunchKeys] = useState<Record<string, string>>({});
+
+  // Single-use launch key state for creating a new tournament
+  const [launchKey, setLaunchKey] = useState<string>('');
+  const [keyCheckStatus, setKeyCheckStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [isCheckingKey, setIsCheckingKey] = useState<boolean>(false);
 
   // Auth & manual modal state
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -302,28 +300,8 @@ export const DesignPage: React.FC = () => {
   }, [siteDefaults]);
 
   useEffect(() => {
-    if (!previewReturnToBilling) return;
-    window.setTimeout(() => {
-      if (billingSectionRef.current) {
-        billingSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (mySectionRef.current) {
-        mySectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 60);
-    clearPreviewReturnToBilling();
-  }, [previewReturnToBilling, clearPreviewReturnToBilling]);
-
-  useEffect(() => {
     if (!designSectionTarget) return;
-    if (designSectionTarget === 'billing') {
-      window.setTimeout(() => {
-        if (billingSectionRef.current) {
-          billingSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
-          mySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 60);
-    } else if (designSectionTarget === 'dashboard') {
+    if (designSectionTarget === 'dashboard' || designSectionTarget === 'billing') {
       window.setTimeout(() => {
         mySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 60);
@@ -334,14 +312,6 @@ export const DesignPage: React.FC = () => {
     }
     clearDesignSectionTarget();
   }, [designSectionTarget, clearDesignSectionTarget]);
-
-  useEffect(() => {
-    if (!designPlanTarget) return;
-    window.setTimeout(() => {
-      billingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
-    clearDesignPlanTarget();
-  }, [designPlanTarget, clearDesignPlanTarget]);
 
   const scrollTo = (ref: React.RefObject<HTMLElement | null>) => {
     ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -380,18 +350,37 @@ export const DesignPage: React.FC = () => {
     }
   };
 
-  const handleCopyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText('brent.nevills@gmail.com');
-    } catch {}
-    setCopiedEmail(true);
-    window.setTimeout(() => setCopiedEmail(false), 2200);
-  };
-
   const handleSignIn = async () => {
     setIsSigningIn(true);
     await loginWithGoogle();
     setIsSigningIn(false);
+  };
+
+  const handleCheckLaunchKey = async () => {
+    setKeyCheckStatus(null);
+    if (!launchKey.trim()) {
+      setKeyCheckStatus({ ok: false, message: 'Enter a launch key to check.' });
+      return;
+    }
+    if (!isAuthenticated) {
+      setIsSigningIn(true);
+      const ok = await loginWithGoogle();
+      setIsSigningIn(false);
+      if (!ok) return;
+    }
+    setIsCheckingKey(true);
+    const res = await validateLaunchKey(launchKey);
+    setIsCheckingKey(false);
+    if (res.ok && res.launchKey) {
+      setKeyCheckStatus({
+        ok: true,
+        message: res.launchKey.label
+          ? `Valid key (${res.launchKey.label})`
+          : 'Valid single-use launch key',
+      });
+    } else {
+      setKeyCheckStatus({ ok: false, message: res.error || 'Invalid launch key.' });
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -409,6 +398,12 @@ export const DesignPage: React.FC = () => {
 
   const handleUploadSavedDraft = async (draftId: string) => {
     setDraftActionError(null);
+    const rawKey = (draftLaunchKeys[draftId] || '').trim();
+    if (!isSuperAdmin && !rawKey) {
+      setDraftActionError('Enter a single-use launch key on that draft before uploading live.');
+      return;
+    }
+
     setUploadingDraftId(draftId);
     try {
       if (!isAuthenticated) {
@@ -418,7 +413,7 @@ export const DesignPage: React.FC = () => {
           return;
         }
       }
-      const created = await uploadPreviewDraft(draftId);
+      const created = await uploadPreviewDraft(draftId, rawKey);
       openTournament(created.id);
     } catch (err) {
       setDraftActionError(extractSaveErrorMessage(err));
@@ -524,26 +519,29 @@ export const DesignPage: React.FC = () => {
     e.preventDefault();
     setCreateError(null);
 
-    if (!isAuthenticated) {
-      setIsSigningIn(true);
-      const ok = await loginWithGoogle();
-      setIsSigningIn(false);
-      if (!ok) return;
-      if (!name.trim()) {
-        setCreateError('Signed in! Enter a tournament title to launch.');
-        return;
-      }
-    }
-
     if (!name.trim()) {
       setCreateError('Please enter a tournament title.');
       return;
     }
 
+    if (!isSuperAdmin && !launchKey.trim()) {
+      setCreateError(
+        'Enter a single-use launch key (email brent.nevills@gmail.com for a key) or click Preview Tournament Setup to build for free.'
+      );
+      return;
+    }
+
+    if (!isAuthenticated) {
+      setIsSigningIn(true);
+      const ok = await loginWithGoogle();
+      setIsSigningIn(false);
+      if (!ok) return;
+    }
+
     setIsCreating(true);
     try {
       const { input } = buildStudioPayload();
-      const created = await createTournament(input);
+      const created = await createTournament(input, launchKey);
       openTournament(created.id);
     } catch (err) {
       setCreateError(extractSaveErrorMessage(err));
@@ -698,16 +696,14 @@ export const DesignPage: React.FC = () => {
                   className="hover:text-[#0b2341] transition-colors flex items-center gap-1 font-semibold"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to ScoreBox Overview</span>
+                  <span>Back to Overview</span>
                 </button>
-                <span aria-hidden="true">·</span>
-                <span>Tournament Design Studio &amp; Dashboard</span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0b2341] tracking-tight">
                 Design Your Tournament
               </h1>
-              <p className="text-sm text-slate-600 max-w-2xl">
-                Choose your format, OFSAA/OVA tiebreaker rules, courts, and palette. Build and edit everything in Interactive Preview, save drafts locally, and upload live once ready.
+              <p className="text-sm text-slate-600 max-w-xl">
+                Preview your setup free. Enter a single-use launch key from brent.nevills@gmail.com to go live.
               </p>
             </div>
 
@@ -728,18 +724,6 @@ export const DesignPage: React.FC = () => {
                 >
                   <span>My Tournaments ({myTournaments.length})</span>
                   <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                </button>
-              )}
-              {isAuthenticated && !canCreateTournament && !isSuperAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    billingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className="px-4 py-2 text-xs font-bold text-white bg-[#0b2341] hover:bg-[#07172b] rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Mail className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Pricing &amp; Options</span>
                 </button>
               )}
             </div>
@@ -1323,7 +1307,7 @@ export const DesignPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Summary Specs */}
+                  {/* Summary & Launch Card */}
                   <div className="p-5 space-y-3 bg-white text-xs text-slate-600">
                     <div className="flex items-center justify-between py-1 border-b border-slate-100">
                       <span>Format</span>
@@ -1345,51 +1329,55 @@ export const DesignPage: React.FC = () => {
                         {previewVenuesCount} Courts
                       </span>
                     </div>
-                    <div className="flex items-center justify-between py-1 border-b border-slate-100">
-                      <span>Spectator Link</span>
-                      <span className="font-semibold text-emerald-700">Auto-Generated</span>
-                    </div>
-                    <div className="flex items-center justify-between py-1">
-                      <span>Organizer Access</span>
-                      <span className="font-mono tabular-nums font-semibold text-slate-900 text-right">
-                        {isSuperAdmin
-                          ? 'Site Admin'
-                          : myCreatorRecord?.unlimitedAccess
-                          ? 'Unlimited Pass'
-                          : (myCreatorRecord?.tournamentCredits ?? 0) >= 1
-                          ? `1 Credit (${myCreatorRecord?.tournamentCredits} left)`
-                          : myLeague
-                          ? `${myLeague.shortCode} License`
-                          : 'Contact brent.nevills@gmail.com'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between py-1 border-t border-slate-100">
-                      <span>Cloud &amp; Firebase Hosting</span>
-                      <span className="font-semibold text-emerald-700">Covered by Owner</span>
-                    </div>
 
-                    {isAuthenticated && !canCreateTournament && (
-                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
-                        <div className="font-bold flex items-center gap-1.5">
-                          <KeyRound className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                          <span>Organizer Access Required</span>
+                    {!isSuperAdmin && (
+                      <div className="pt-2 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="studio-launch-key"
+                            className="font-bold text-[#0b2341] flex items-center gap-1.5"
+                          >
+                            <KeyRound className="w-3.5 h-3.5 text-sky-700" />
+                            <span>Tournament Launch Key</span>
+                          </label>
+                          <a
+                            href="mailto:brent.nevills@gmail.com?subject=ScoreBox%20Tournament%20Launch%20Key"
+                            className="text-[11px] font-semibold text-sky-700 hover:underline"
+                          >
+                            Request key
+                          </a>
                         </div>
-                        <p className="text-[11px] leading-relaxed">
-                          {licenseBlockReason ||
-                            'Contact brent.nevills@gmail.com for pricing and options.'}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            billingSectionRef.current?.scrollIntoView({
-                              behavior: 'smooth',
-                              block: 'start',
-                            });
-                          }}
-                          className="w-full py-2 px-3 rounded-lg bg-[#0b2341] hover:bg-[#07172b] text-white text-[11px] font-bold transition-colors"
-                        >
-                          Contact for Pricing &amp; Options
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            id="studio-launch-key"
+                            type="text"
+                            value={launchKey}
+                            onChange={(e) => {
+                              setLaunchKey(e.target.value.toUpperCase());
+                              setKeyCheckStatus(null);
+                              setCreateError(null);
+                            }}
+                            placeholder="SB-XXXX-XXXX"
+                            className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold tracking-wider uppercase text-[#0b2341] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={isCheckingKey || !launchKey.trim()}
+                            onClick={handleCheckLaunchKey}
+                            className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-50 text-[11px] font-bold text-[#0b2341] whitespace-nowrap"
+                          >
+                            {isCheckingKey ? '...' : 'Check'}
+                          </button>
+                        </div>
+                        {keyCheckStatus && (
+                          <div
+                            className={`text-[11px] font-semibold ${
+                              keyCheckStatus.ok ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
+                            {keyCheckStatus.message}
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -1424,47 +1412,37 @@ export const DesignPage: React.FC = () => {
                         <span>Preview Tournament Setup</span>
                       </button>
 
-                      {isAuthenticated && !canCreateTournament ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            billingSectionRef.current?.scrollIntoView({
-                              behavior: 'smooth',
-                              block: 'start',
-                            });
-                          }}
-                          className="w-full py-3 px-4 rounded-xl font-bold text-sm transition-opacity hover:opacity-95 flex items-center justify-center gap-2"
-                          style={{ backgroundColor: theme.primary, color: previewPrimaryFg }}
-                        >
-                          <Mail className="w-4 h-4" />
-                          <span>Pricing &amp; Options</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="submit"
-                          disabled={isCreating}
-                          className="w-full py-3 px-4 rounded-xl font-bold text-sm transition-opacity hover:opacity-95 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                          style={{ backgroundColor: theme.primary, color: previewPrimaryFg }}
-                        >
-                          {isCreating ? (
-                            <span>Creating Tournament...</span>
-                          ) : isAuthenticated ? (
-                            <>
-                              <span>Launch Tournament</span>
-                              <ArrowRight className="w-4 h-4" />
-                            </>
-                          ) : (
-                            <>
-                              <LogIn className="w-4 h-4" />
-                              <span>Sign in with Google &amp; Launch</span>
-                            </>
-                          )}
-                        </button>
-                      )}
+                      <button
+                        type="submit"
+                        disabled={isCreating}
+                        className="w-full py-3 px-4 rounded-xl font-bold text-sm transition-opacity hover:opacity-95 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        style={{ backgroundColor: theme.primary, color: previewPrimaryFg }}
+                      >
+                        {isCreating ? (
+                          <span>Launching Tournament...</span>
+                        ) : isAuthenticated ? (
+                          <>
+                            <span>Launch Tournament</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </>
+                        ) : (
+                          <>
+                            <LogIn className="w-4 h-4" />
+                            <span>Sign in with Google &amp; Launch</span>
+                          </>
+                        )}
+                      </button>
                     </div>
 
                     <p className="text-[11px] text-slate-500 text-center leading-relaxed">
-                      In Setup Preview Mode you can customize teams, upload logos, edit schedules, courts, and tiebreakers, and save your draft locally before going live. Score entry unlocks once uploaded live.
+                      Need a launch key? Contact{' '}
+                      <a
+                        href="mailto:brent.nevills@gmail.com"
+                        className="font-semibold text-[#0b2341] hover:underline"
+                      >
+                        brent.nevills@gmail.com
+                      </a>{' '}
+                      (new key required for each tournament).
                     </p>
                   </div>
                 </div>
@@ -1473,17 +1451,17 @@ export const DesignPage: React.FC = () => {
           </div>
         </section>
 
-        {/* My Tournaments & Organizer Access Dashboard Section */}
+        {/* My Tournaments Dashboard Section */}
         <section ref={mySectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
             <div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0b2341] tracking-tight">
-                My Tournaments &amp; Licensing
+                My Tournaments
               </h2>
               <p className="text-sm text-slate-600 mt-1">
                 {isAuthenticated
-                  ? `Signed in as ${userDisplayName || userEmail} · Manage your tournaments, passes, and spectator links.`
-                  : 'Sign in with Google to unlock creation, manage saved events, and copy spectator links.'}
+                  ? `Signed in as ${userDisplayName || userEmail} · Each new live tournament uses one launch key. Contact brent.nevills@gmail.com for pricing and options.`
+                  : 'Sign in with Google to manage your saved events or publish a preview draft with a launch key.'}
               </p>
             </div>
 
@@ -1499,19 +1477,17 @@ export const DesignPage: React.FC = () => {
             )}
           </div>
 
-          {/* Saved Local Preview Drafts Ready to Resume or Upload After Paying */}
+          {/* Saved Local Preview Drafts */}
           {savedPreviewDrafts.length > 0 && (
             <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-5 sm:p-6 space-y-4 mb-8">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-base font-bold text-[#0b2341] flex items-center gap-2">
-                    <UploadCloud className="w-4 h-4 text-sky-700" />
-                    <span>Saved Preview Drafts ({savedPreviewDrafts.length})</span>
-                  </h3>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Drafts built in Preview Mode stay saved in your browser. Resume editing anytime or upload live once unlocked.
-                  </p>
-                </div>
+              <div>
+                <h3 className="font-display text-base font-bold text-[#0b2341] flex items-center gap-2">
+                  <UploadCloud className="w-4 h-4 text-sky-700" />
+                  <span>Saved Preview Drafts ({savedPreviewDrafts.length})</span>
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Resume editing in Preview Mode or enter a single-use launch key to upload live.
+                </p>
               </div>
 
               {draftActionError && (
@@ -1523,7 +1499,6 @@ export const DesignPage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {savedPreviewDrafts.map((draft) => {
                   const confirmedTeams = draft.tournament.teams.filter((t) => t.isQualified).length;
-                  const canUploadNow = isAuthenticated && (canCreateTournament || isSuperAdmin);
                   const primaryColor = draft.tournament.theme?.primary || '#0b2341';
                   const accentColor = draft.tournament.theme?.accent || '#38bdf8';
 
@@ -1562,7 +1537,7 @@ export const DesignPage: React.FC = () => {
                               {draft.name}
                             </div>
                             <div className="text-[11px] text-slate-500 mt-0.5 font-mono tabular-nums">
-                              {confirmedTeams}/{draft.tournament.teams.length} teams · {draft.tournament.matches.length} scheduled matches
+                              {confirmedTeams}/{draft.tournament.teams.length} teams · {draft.tournament.matches.length} matches
                             </div>
                             <div className="text-[11px] text-slate-400 mt-0.5 font-mono tabular-nums">
                               Saved {new Date(draft.updatedAt).toLocaleString([], {
@@ -1576,6 +1551,23 @@ export const DesignPage: React.FC = () => {
                         </div>
                       </div>
 
+                      {!isSuperAdmin && (
+                        <div className="flex items-center gap-2">
+                          <KeyRound className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <input
+                            type="text"
+                            value={draftLaunchKeys[draft.draftId] || ''}
+                            onChange={(e) => {
+                              const val = e.target.value.toUpperCase();
+                              setDraftLaunchKeys((prev) => ({ ...prev, [draft.draftId]: val }));
+                              setDraftActionError(null);
+                            }}
+                            placeholder="Enter launch key (SB-XXXX-XXXX)"
+                            className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold uppercase text-[#0b2341] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white"
+                          />
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                         <div className="flex flex-wrap items-center gap-2">
                           <button
@@ -1587,35 +1579,17 @@ export const DesignPage: React.FC = () => {
                             <span>Resume Preview</span>
                           </button>
 
-                          {canUploadNow ? (
-                            <button
-                              type="button"
-                              disabled={uploadingDraftId === draft.draftId}
-                              onClick={() => handleUploadSavedDraft(draft.draftId)}
-                              className="px-3 py-1.5 rounded-lg bg-[#0b2341] hover:bg-[#07172b] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
-                            >
-                              <UploadCloud className="w-3.5 h-3.5 text-sky-400" />
-                              <span>
-                                {uploadingDraftId === draft.draftId
-                                  ? 'Uploading...'
-                                  : 'Upload Live'}
-                              </span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                billingSectionRef.current?.scrollIntoView({
-                                  behavior: 'smooth',
-                                  block: 'start',
-                                });
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
-                            >
-                              <Mail className="w-3.5 h-3.5 text-sky-400" />
-                              <span>Contact to Unlock</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            disabled={uploadingDraftId === draft.draftId}
+                            onClick={() => handleUploadSavedDraft(draft.draftId)}
+                            className="px-3 py-1.5 rounded-lg bg-[#0b2341] hover:bg-[#07172b] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          >
+                            <UploadCloud className="w-3.5 h-3.5 text-sky-400" />
+                            <span>
+                              {uploadingDraftId === draft.draftId ? 'Uploading...' : 'Upload Live'}
+                            </span>
+                          </button>
                         </div>
 
                         {confirmDeleteDraftId === draft.draftId ? (
@@ -1652,86 +1626,6 @@ export const DesignPage: React.FC = () => {
                     </div>
                   );
                 })}
-              </div>
-            </div>
-          )}
-
-          {/* Organizer Access & Contact Card */}
-          {!isSuperAdmin && (
-            <div
-              ref={billingSectionRef}
-              className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4 mb-8"
-            >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {canCreateTournament && isAuthenticated ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <KeyRound className="w-4 h-4 text-[#0b2341]" />
-                    )}
-                    <span className="font-display text-base font-bold text-[#0b2341]">
-                      {isAuthenticated && canCreateTournament
-                        ? myLeague
-                          ? `${myLeague.name} (${myLeague.shortCode}) · Active`
-                          : 'Tournament Creation Unlocked'
-                        : 'Organizer Access & Pricing'}
-                    </span>
-                    {isAuthenticated && canCreateTournament && (
-                      myCreatorRecord?.unlimitedAccess ? (
-                        <span className="text-xs font-semibold text-emerald-700">
-                          · Unlimited Access
-                        </span>
-                      ) : (myCreatorRecord?.tournamentCredits ?? 0) >= 1 ? (
-                        <span className="text-xs font-semibold text-emerald-700 tabular-nums">
-                          · {myCreatorRecord?.tournamentCredits} Tournament Credit
-                          {myCreatorRecord?.tournamentCredits === 1 ? '' : 's'} Left
-                        </span>
-                      ) : myLeague ? (
-                        <span className="text-xs font-semibold text-sky-700">
-                          · Organization License
-                        </span>
-                      ) : (
-                        <span className="text-xs font-semibold text-emerald-700">· Active</span>
-                      )
-                    )}
-                  </div>
-
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    {isAuthenticated && !canCreateTournament && licenseBlockReason
-                      ? licenseBlockReason
-                      : myLeague
-                      ? `License active until ${myLeague.licenseExpiresAt}. Contact brent.nevills@gmail.com for pricing and options.`
-                      : 'Contact brent.nevills@gmail.com for pricing and options.'}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <a
-                    href="mailto:brent.nevills@gmail.com?subject=ScoreBox%20Pricing%20%26%20Options"
-                    className="px-4 py-2 rounded-xl bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-sky-400" />
-                    <span>Email brent.nevills@gmail.com</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#0b2341] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                  >
-                    {copiedEmail ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span className="text-emerald-700">Email Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Copy Email</span>
-                      </>
-                    )}
-                  </button>
-                </div>
               </div>
             </div>
           )}

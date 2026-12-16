@@ -114,11 +114,48 @@ service cloud.firestore {
              creatorHasValidPassOrLeague(get(/databases/$(database)/documents/tournament_creators/$(userEmailLower())).data);
     }
 
-    function canCreateTournament() {
-      return isSuperAdmin() ||
-             (isSignedIn() &&
-              (isApprovedCreator() || isCreatorAccessOpen()) &&
-              (!isLicensingEnforced() || hasValidOrganizerPass()));
+    function isRedeemingValidLaunchKey(tournamentId, data) {
+      return isSignedIn() &&
+             ('launchKey' in data) &&
+             isValidId(data.launchKey) &&
+             exists(/databases/$(database)/documents/launch_keys/$(data.launchKey)) &&
+             get(/databases/$(database)/documents/launch_keys/$(data.launchKey)).data.status == 'active' &&
+             getAfter(/databases/$(database)/documents/launch_keys/$(data.launchKey)).data.status == 'used' &&
+             getAfter(/databases/$(database)/documents/launch_keys/$(data.launchKey)).data.usedTournamentId == tournamentId &&
+             getAfter(/databases/$(database)/documents/launch_keys/$(data.launchKey)).data.usedByUid == request.auth.uid;
+    }
+
+    function isValidLaunchKeyDoc(data, keyId) {
+      return data.keys().hasAll(['key', 'status', 'createdBy', 'createdAt']) &&
+             data.keys().hasOnly([
+               'key',
+               'label',
+               'status',
+               'createdBy',
+               'createdAt',
+               'usedByUid',
+               'usedByEmail',
+               'usedTournamentId',
+               'usedTournamentName',
+               'usedAt'
+             ]) &&
+             data.key is string &&
+             data.key == keyId &&
+             data.key == data.key.upper() &&
+             data.key.size() >= 6 &&
+             data.key.size() <= 64 &&
+             (!('label' in data) || (data.label is string && data.label.size() <= 120)) &&
+             data.status in ['active', 'used'] &&
+             data.createdBy is string &&
+             data.createdBy.size() > 0 &&
+             data.createdBy.size() <= 128 &&
+             data.createdAt is string &&
+             data.createdAt.size() <= 64 &&
+             (!('usedByUid' in data) || (data.usedByUid is string && data.usedByUid.size() > 0 && data.usedByUid.size() <= 128)) &&
+             (!('usedByEmail' in data) || (data.usedByEmail is string && data.usedByEmail.size() > 0 && data.usedByEmail.size() <= 128)) &&
+             (!('usedTournamentId' in data) || (data.usedTournamentId is string && isValidId(data.usedTournamentId))) &&
+             (!('usedTournamentName' in data) || (data.usedTournamentName is string && data.usedTournamentName.size() <= 200)) &&
+             (!('usedAt' in data) || (data.usedAt is string && data.usedAt.size() <= 64));
     }
 
     // Multi-tenant Tournament Ownership & Collaboration Helpers
@@ -370,7 +407,8 @@ service cloud.firestore {
                'teams',
                'matches',
                'lastUpdated',
-               'isSkeletonMode'
+               'isSkeletonMode',
+               'launchKey'
              ]) &&
              !('adminPasswordHash' in data) &&
              !('adminUsername' in data) &&
@@ -412,7 +450,8 @@ service cloud.firestore {
              data.matches is list && data.matches.size() <= 320 &&
              (data.matches.size() == 0 || data.matches[0] is map) &&
              (!('lastUpdated' in data) || (data.lastUpdated is string && data.lastUpdated.size() <= 64)) &&
-             (!('isSkeletonMode' in data) || data.isSkeletonMode is bool);
+             (!('isSkeletonMode' in data) || data.isSkeletonMode is bool) &&
+             (!('launchKey' in data) || (data.launchKey is string && isValidId(data.launchKey)));
     }
 
     function isValidTeamLogo(data, logoId) {
@@ -610,10 +649,57 @@ service cloud.firestore {
       allow delete: if isLegacyPrimaryConvenor() && isValidConvenorId(convenorEmail);
     }
 
+    // Single-use tournament launch keys:
+    // - Super Admin generates/lists/deletes keys in Site Admin Settings.
+    // - Any verified signed-in user can check a specific key by ID (allow get, never allow list)
+    //   and atomically redeem an 'active' key to 'used' alongside creating their tournament.
+    match /launch_keys/{keyId} {
+      allow get: if isValidId(keyId) && isSignedIn();
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() &&
+                       isValidId(keyId) &&
+                       isValidLaunchKeyDoc(incoming(), keyId) &&
+                       incoming().status == 'active' &&
+                       incoming().createdBy == userEmailLower() &&
+                       !('usedByUid' in incoming()) &&
+                       !('usedTournamentId' in incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(keyId) &&
+                       isValidLaunchKeyDoc(incoming(), keyId) &&
+                       incoming().key == existing().key &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isSuperAdmin() ||
+                         (
+                           existing().status == 'active' &&
+                           incoming().status == 'used' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status',
+                             'usedByUid',
+                             'usedByEmail',
+                             'usedTournamentId',
+                             'usedTournamentName',
+                             'usedAt'
+                           ]) &&
+                           ('usedByUid' in incoming()) &&
+                           incoming().usedByUid == request.auth.uid &&
+                           ('usedByEmail' in incoming()) &&
+                           incoming().usedByEmail == userEmailLower() &&
+                           ('usedTournamentId' in incoming()) &&
+                           isValidId(incoming().usedTournamentId) &&
+                           ('usedAt' in incoming()) &&
+                           existsAfter(/databases/$(database)/documents/tournaments/$(incoming().usedTournamentId)) &&
+                           getAfter(/databases/$(database)/documents/tournaments/$(incoming().usedTournamentId)).data.ownerUid == request.auth.uid
+                         )
+                       );
+      allow delete: if isSuperAdmin() && isValidId(keyId);
+    }
+
     // Multi-tenant tournaments:
     // - Anyone with the tournament link (?t=<id>) can read live scores in real time (get).
     // - Signed-in users can list ONLY tournaments they own or collaborate on.
-    // - Creation is restricted by Super Admin creator control (Super Admins + /tournament_creators, or open if configured).
+    // - Creation requires Super Admin OR redeeming an active single-use Launch Key atomically in the same batch.
     // - Owners can edit everything + collaborators + delete; collaborators can edit scores/schedule/teams.
     match /tournaments/{tournamentId} {
       allow get: if isValidId(tournamentId);
@@ -623,23 +709,24 @@ service cloud.firestore {
                       (request.auth.token.email is string &&
                        resource.data.collaboratorEmails is list &&
                        request.auth.token.email.lower() in resource.data.collaboratorEmails));
-      allow create: if canCreateTournament() &&
-                       isValidId(tournamentId) &&
+      allow create: if isValidId(tournamentId) &&
                        isValidTournament(incoming()) &&
                        incoming().id == tournamentId &&
                        incoming().ownerUid is string &&
                        incoming().ownerUid == request.auth.uid &&
-                       (!('ownerEmail' in incoming()) || (userEmailLower().size() > 0 && incoming().ownerEmail == userEmailLower()));
+                       (!('ownerEmail' in incoming()) || (userEmailLower().size() > 0 && incoming().ownerEmail == userEmailLower())) &&
+                       (isSuperAdmin() || isRedeemingValidLaunchKey(tournamentId, incoming()));
       allow update: if isSignedIn() &&
                        isValidId(tournamentId) &&
                        isValidTournament(incoming()) &&
                        incoming().id == existing().id &&
                        (!('ownerUid' in existing()) || incoming().ownerUid == existing().ownerUid) &&
                        (!('ownerEmail' in existing()) || incoming().ownerEmail == existing().ownerEmail) &&
+                       (!('launchKey' in existing()) || incoming().launchKey == existing().launchKey) &&
                        (
                          (isTournamentOwner(existing()) || isLegacyTournamentAdmin(tournamentId, existing())) ||
                          (isTournamentCollaborator(existing()) &&
-                          !incoming().diff(existing()).affectedKeys().hasAny(['ownerUid', 'ownerEmail', 'collaboratorEmails', 'createdAt']))
+                          !incoming().diff(existing()).affectedKeys().hasAny(['ownerUid', 'ownerEmail', 'collaboratorEmails', 'createdAt', 'launchKey']))
                        );
       allow delete: if isSignedIn() &&
                        isValidId(tournamentId) &&

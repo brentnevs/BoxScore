@@ -69,6 +69,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  limit,
   onSnapshot,
   query,
   setDoc,
@@ -91,6 +92,7 @@ import {
   BillingRequest,
   BillingRequestPaymentMethod,
   BillingRequestType,
+  LaunchKey,
   LeagueOrganization,
   LicenseCode,
   formatCurrencyCents,
@@ -231,7 +233,7 @@ interface TournamentContextType {
   saveCurrentPreviewDraft: () => SavedPreviewDraft | null;
   resumePreviewDraft: (draftId: string) => boolean;
   deletePreviewDraft: (draftId: string) => void;
-  uploadPreviewDraft: (draftId?: string) => Promise<TournamentData>;
+  uploadPreviewDraft: (draftId?: string, launchKey?: string) => Promise<TournamentData>;
   exitTournamentPreview: (options?: { openBilling?: boolean }) => void;
   clearPreviewReturnToBilling: () => void;
   openTournament: (tournamentId: string) => void;
@@ -250,7 +252,7 @@ interface TournamentContextType {
   allSiteTournaments: TournamentSummary[];
   allSiteTournamentsLoading: boolean;
   allSiteTournamentsError: string | null;
-  createTournament: (input: CreateTournamentInput) => Promise<TournamentData>;
+  createTournament: (input: CreateTournamentInput, launchKey?: string) => Promise<TournamentData>;
   deleteTournament: (tournamentId: string) => Promise<void>;
   isAuthenticated: boolean;
   isAdmin: boolean;
@@ -316,6 +318,15 @@ interface TournamentContextType {
     options?: { unlimitedAccess?: boolean }
   ) => Promise<{ ok: boolean; error?: string }>;
   removeApprovedCreator: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  launchKeys: LaunchKey[];
+  launchKeysError: string | null;
+  generateLaunchKey: (
+    label?: string
+  ) => Promise<{ ok: boolean; launchKey?: LaunchKey; error?: string }>;
+  deleteLaunchKey: (key: string) => Promise<{ ok: boolean; error?: string }>;
+  validateLaunchKey: (
+    rawKey: string
+  ) => Promise<{ ok: boolean; launchKey?: LaunchKey; error?: string }>;
   validateLicenseCode: (
     rawCode: string
   ) => Promise<{ ok: boolean; licenseCode?: LicenseCode; error?: string }>;
@@ -1012,6 +1023,9 @@ function sanitizeTournamentData(
     ownerUid: typeof raw?.ownerUid === 'string' ? raw.ownerUid : undefined,
     ownerEmail: typeof raw?.ownerEmail === 'string' ? raw.ownerEmail.toLowerCase() : undefined,
     collaboratorEmails,
+    ...(typeof raw?.launchKey === 'string' && raw.launchKey.trim()
+      ? { launchKey: raw.launchKey.trim() }
+      : {}),
   };
 }
 
@@ -1066,6 +1080,8 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [licenseCodes, setLicenseCodes] = useState<LicenseCode[]>([]);
   const [billingLedger, setBillingLedger] = useState<BillingLedgerEntry[]>([]);
   const [billingRequests, setBillingRequests] = useState<BillingRequest[]>([]);
+  const [launchKeys, setLaunchKeys] = useState<LaunchKey[]>([]);
+  const [launchKeysError, setLaunchKeysError] = useState<string | null>(null);
   const [stripeEnabled, setStripeEnabled] = useState<boolean>(false);
   const [homeView, setHomeView] = useState<HomeViewMode>(() => parseHomeViewFromLocation());
   const [designSectionTarget, setDesignSectionTarget] = useState<
@@ -1130,14 +1146,6 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     isMountedRef.current = true;
     testConnection();
-    fetch('/api/billing/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (isMountedRef.current && data && typeof data.stripeEnabled === 'boolean') {
-          setStripeEnabled(data.stripeEnabled);
-        }
-      })
-      .catch(() => {});
     return () => {
       isMountedRef.current = false;
     };
@@ -1916,6 +1924,19 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
 
     if (isSuperAdmin) {
+      fetch('/api/billing/status')
+        .then((r) =>
+          r.ok && (r.headers.get('content-type') || '').includes('application/json')
+            ? r.json()
+            : null
+        )
+        .then((data) => {
+          if (isMountedRef.current && data && typeof data.stripeEnabled === 'boolean') {
+            setStripeEnabled(data.stripeEnabled);
+          }
+        })
+        .catch(() => {});
+
       const unsubCodes = onSnapshot(
         query(collection(db, 'license_codes')),
         (snap) => {
@@ -1926,6 +1947,24 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           setLicenseCodes(list);
         },
         () => {}
+      );
+
+      const unsubLaunchKeys = onSnapshot(
+        query(collection(db, 'launch_keys'), limit(200)),
+        (snap) => {
+          if (!isMountedRef.current) return;
+          const list = snap.docs
+            .map((d) => d.data() as LaunchKey)
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setLaunchKeys(list);
+          setLaunchKeysError(null);
+        },
+        (err) => {
+          console.warn('Launch keys listener notice:', err);
+          if (isMountedRef.current) {
+            setLaunchKeysError(extractSaveErrorMessage(err));
+          }
+        }
       );
 
       const sanitizeLeagueRecord = (raw: Record<string, unknown>): LeagueOrganization => {
@@ -1990,12 +2029,15 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
       return () => {
         unsubCodes();
+        unsubLaunchKeys();
         unsubLeagues();
         unsubLedger();
         unsubRequests();
       };
     } else {
       setLicenseCodes([]);
+      setLaunchKeys([]);
+      setLaunchKeysError(null);
       let unsubLeague: () => void = () => {};
       if (myCreatorRecord?.leagueId) {
         unsubLeague = onSnapshot(
@@ -2308,7 +2350,8 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                 ? '/api/tournament'
                 : `/api/tournaments/${encodeURIComponent(activeTournamentId)}`;
             const resp = await fetch(endpoint);
-            if (resp.ok) {
+            const contentType = resp.headers.get('content-type') || '';
+            if (resp.ok && contentType.includes('application/json')) {
               const json = await resp.json();
               if (json && Array.isArray(json.teams) && Array.isArray(json.matches)) {
                 const localDoc = sanitizeTournamentData(json, activeTournamentId);
@@ -2346,7 +2389,8 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
               ? '/api/tournament'
               : `/api/tournaments/${encodeURIComponent(activeTournamentId)}`;
           const resp = await fetch(endpoint);
-          if (resp.ok) {
+          const contentType = resp.headers.get('content-type') || '';
+          if (resp.ok && contentType.includes('application/json')) {
             const json = await resp.json();
             if (json && Array.isArray(json.teams) && Array.isArray(json.matches)) {
               const localDoc = sanitizeTournamentData(json, activeTournamentId);
@@ -2417,6 +2461,9 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
     if (rawTournamentRef.current.createdAt && !sanitizedHydrated.createdAt) {
       sanitizedHydrated.createdAt = rawTournamentRef.current.createdAt;
+    }
+    if (rawTournamentRef.current.launchKey && !sanitizedHydrated.launchKey) {
+      sanitizedHydrated.launchKey = rawTournamentRef.current.launchKey;
     }
 
     const isLegacyRoot =
@@ -2620,105 +2667,54 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   // Shared helper to persist either a freshly designed tournament OR an edited local preview draft
+  const normalizeLaunchKeyValue = (raw: string): string =>
+    raw
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 64);
+
   const persistNewTournamentToCloud = async (
     sourceTournament: TournamentData,
-    options?: { consumeDraftId?: string | null }
+    options?: { consumeDraftId?: string | null; launchKey?: string }
   ): Promise<TournamentData> => {
     const currentUser = auth.currentUser;
     if (!currentUser || !currentUser.emailVerified || !currentUser.email) {
-      throw new Error('Please sign in with Google before uploading or creating a tournament.');
+      throw new Error('Please sign in with Google before launching a tournament.');
     }
 
     const newId = generateTournamentSlugId(sourceTournament.name || 'tournament');
     const nowIso = new Date().toISOString();
     const versionStamp = String(Date.now());
     const ownerEmailLower = currentUser.email.toLowerCase();
-
-    // Enforce creator access control, organizer credits, & league licensing before uploading
     const callerIsSuperAdmin = MAIN_SITE_ADMIN_EMAILS.includes(ownerEmailLower);
-    let resolvedCreatorLeagueId = myCreatorRecord?.leagueId || myLeague?.id || '';
-    let activeLeagueForBilling: LeagueOrganization | null = myLeague;
-    let latestCreatorRecord: ApprovedCreator | null = myCreatorRecord;
+    const cleanLaunchKey = normalizeLaunchKeyValue(options?.launchKey || '');
 
     if (!callerIsSuperAdmin) {
-      let openAccess = creatorAccessMode === 'open';
-      let approvedSelf = isSelfApprovedCreator;
+      if (cleanLaunchKey.length < 6) {
+        throw new Error(
+          `A single-use launch key is required to launch a tournament. Contact ${MAIN_SITE_ADMIN_EMAIL} to get one.`
+        );
+      }
+
+      let keySnap;
       try {
-        const [accessSnap, selfSnap, billingSnap] = await Promise.all([
-          getDoc(doc(db, 'app_settings', 'creator_access')).catch(() => null),
-          getDoc(doc(db, 'tournament_creators', ownerEmailLower)).catch(() => null),
-          getDoc(doc(db, 'app_settings', 'billing_config')).catch(() => null),
-        ]);
-        if (accessSnap?.exists() && (accessSnap.data() as { mode?: string })?.mode === 'open') {
-          openAccess = true;
-        }
-        if (selfSnap?.exists()) {
-          approvedSelf = true;
-          latestCreatorRecord = selfSnap.data() as ApprovedCreator;
-          if (latestCreatorRecord.leagueId) {
-            resolvedCreatorLeagueId = latestCreatorRecord.leagueId;
-          }
-        }
-        if (!openAccess && !approvedSelf) {
-          throw new Error(
-            siteDefaults.accessContactNote ||
-              `Enter a valid licensing code and pay the organizer fee to unlock tournament creation, or contact ${MAIN_SITE_ADMIN_EMAIL}.`
-          );
-        }
-
-        const enforceLic = billingSnap?.exists()
-          ? typeof (billingSnap.data() as Partial<BillingConfigSettings>).enforceLicensing === 'boolean'
-            ? Boolean((billingSnap.data() as Partial<BillingConfigSettings>).enforceLicensing)
-            : DEFAULT_BILLING_CONFIG.enforceLicensing
-          : billingConfig.enforceLicensing;
-
-        if (
-          resolvedCreatorLeagueId &&
-          (!activeLeagueForBilling || activeLeagueForBilling.id !== resolvedCreatorLeagueId)
-        ) {
-          const lSnap = await getDoc(doc(db, 'leagues', resolvedCreatorLeagueId)).catch(() => null);
-          if (lSnap?.exists()) {
-            activeLeagueForBilling = lSnap.data() as LeagueOrganization;
-          }
-        }
-
-        const hasPersonalCredits = (latestCreatorRecord?.tournamentCredits ?? 0) >= 1;
-        const hasUnlimited = Boolean(latestCreatorRecord?.unlimitedAccess);
-        const todayStr = nowIso.slice(0, 10);
-
-        if (enforceLic && !hasPersonalCredits && !hasUnlimited) {
-          if (!activeLeagueForBilling) {
-            throw new Error(
-              'You have 0 tournament credits remaining. Contact brent.nevills@gmail.com for pricing and options.'
-            );
-          }
-          if (activeLeagueForBilling.licenseStatus !== 'active') {
-            throw new Error(
-              `Your organization license (${activeLeagueForBilling.name}) is currently ${activeLeagueForBilling.licenseStatus}. Contact brent.nevills@gmail.com for pricing and options.`
-            );
-          }
-          if (
-            activeLeagueForBilling.licenseExpiresAt &&
-            activeLeagueForBilling.licenseExpiresAt < todayStr
-          ) {
-            throw new Error(
-              `${activeLeagueForBilling.name} annual license expired on ${activeLeagueForBilling.licenseExpiresAt}. Contact brent.nevills@gmail.com for pricing and options.`
-            );
-          }
-          if (
-            activeLeagueForBilling.billingModel === 'credits' &&
-            activeLeagueForBilling.tournamentCredits < 1
-          ) {
-            throw new Error(
-              `${activeLeagueForBilling.name} has 0 tournament credits left. Each tournament must pay ${formatCurrencyCents(
-                activeLeagueForBilling.perTournamentFeeCents,
-                billingConfig.currency
-              )} or purchase tournament credits.`
-            );
-          }
-        }
+        keySnap = await getDoc(doc(db, 'launch_keys', cleanLaunchKey));
       } catch (err) {
-        if (err instanceof Error) throw err;
+        handleFirestoreError(err, OperationType.GET, `launch_keys/${cleanLaunchKey}`);
+        throw err;
+      }
+
+      if (!keySnap.exists()) {
+        throw new Error(
+          `Launch key "${cleanLaunchKey}" was not found. Double-check the key or contact ${MAIN_SITE_ADMIN_EMAIL}.`
+        );
+      }
+      const keyData = keySnap.data() as LaunchKey;
+      if (keyData.status !== 'active') {
+        throw new Error(
+          `Launch key "${cleanLaunchKey}" has already been used. A new key is needed for every tournament.`
+        );
       }
     }
 
@@ -2744,6 +2740,7 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         collaboratorEmails: [],
         createdAt: nowIso,
         lastUpdated: nowIso,
+        ...(cleanLaunchKey ? { launchKey: cleanLaunchKey } : {}),
       },
       newId
     );
@@ -2753,8 +2750,12 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     sanitizedBase.collaboratorEmails = [];
     sanitizedBase.createdAt = nowIso;
     sanitizedBase.lastUpdated = nowIso;
+    if (cleanLaunchKey) {
+      sanitizedBase.launchKey = cleanLaunchKey;
+    } else {
+      delete sanitizedBase.launchKey;
+    }
 
-    // Step 1: Atomically create the tournament, log the fee entry, and consume 1 credit / update league balance
     const initialClean = JSON.parse(JSON.stringify(sanitizedBase));
     const initialSerialized = JSON.stringify(initialClean);
     const initialBytes =
@@ -2765,107 +2766,19 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       );
     }
 
-    const ledgerId = `tfee_${newId}_${Date.now().toString(36)}`.slice(0, 120);
-    const useLeague = activeLeagueForBilling;
-    const consumePersonalCredit =
-      !callerIsSuperAdmin &&
-      (latestCreatorRecord?.tournamentCredits ?? 0) >= 1;
-    const consumeLeagueCredit =
-      !callerIsSuperAdmin &&
-      !consumePersonalCredit &&
-      Boolean(
-        useLeague &&
-          useLeague.licenseStatus === 'active' &&
-          useLeague.billingModel === 'credits' &&
-          useLeague.tournamentCredits >= 1
-      );
-    const feeCents = useLeague
-      ? useLeague.perTournamentFeeCents
-      : latestCreatorRecord?.licenseCode
-      ? billingConfig.defaultPerTournamentFeeCents
-      : billingConfig.defaultIndividualTournamentFeeCents;
-
-    const ledgerPayload: BillingLedgerEntry =
-      callerIsSuperAdmin && !useLeague
-        ? {
-            id: ledgerId,
-            leagueId: 'site_admin',
-            leagueName: 'Main Site Admin',
-            entryType: 'tournament_fee',
-            description: `Tournament created by Site Admin: ${sanitizedBase.name}`.slice(0, 240),
-            tournamentId: newId,
-            tournamentName: sanitizedBase.name.slice(0, 200),
-            creatorEmail: ownerEmailLower,
-            amountCents: 0,
-            currency: billingConfig.currency,
-            status: 'waived',
-            paymentMethod: 'manual',
-            createdAt: nowIso,
-          }
-        : latestCreatorRecord?.unlimitedAccess && !useLeague
-        ? {
-            id: ledgerId,
-            leagueId: 'approved_organizer',
-            leagueName: latestCreatorRecord.label || 'Approved Organizer',
-            entryType: 'tournament_fee',
-            description: `Tournament created (Unlimited Pass): ${sanitizedBase.name}`.slice(0, 240),
-            tournamentId: newId,
-            tournamentName: sanitizedBase.name.slice(0, 200),
-            creatorEmail: ownerEmailLower,
-            amountCents: 0,
-            currency: billingConfig.currency,
-            status: 'waived',
-            paymentMethod: 'manual',
-            createdAt: nowIso,
-          }
-        : {
-            id: ledgerId,
-            leagueId: useLeague ? useLeague.id : 'independent',
-            leagueName: useLeague ? useLeague.name : 'Independent Organizer',
-            entryType: 'tournament_fee',
-            description: `Per-tournament fee: ${sanitizedBase.name}`.slice(0, 240),
-            tournamentId: newId,
-            tournamentName: sanitizedBase.name.slice(0, 200),
-            creatorEmail: ownerEmailLower,
-            amountCents: feeCents,
-            ...(consumePersonalCredit || consumeLeagueCredit ? { creditsDelta: -1 } : {}),
-            currency: billingConfig.currency,
-            status: consumePersonalCredit || consumeLeagueCredit ? 'credited' : 'unpaid',
-            paymentMethod: consumePersonalCredit || consumeLeagueCredit ? 'credit' : 'invoice_po',
-            createdAt: nowIso,
-          };
-
     try {
       const batch = writeBatch(db);
       batch.set(doc(db, 'tournaments', newId), initialClean);
-      batch.set(doc(db, 'billing_ledger', ledgerId), ledgerPayload);
-
-      if (consumePersonalCredit && latestCreatorRecord) {
-        const prevCredits = Math.max(1, Math.round(latestCreatorRecord.tournamentCredits || 1));
-        const prevCount = Math.max(0, Math.round(latestCreatorRecord.tournamentsCreatedCount || 0));
-        batch.update(doc(db, 'tournament_creators', ownerEmailLower), {
-          tournamentCredits: prevCredits - 1,
-          tournamentsCreatedCount: prevCount + 1,
-          updatedAt: nowIso,
+      if (!callerIsSuperAdmin && cleanLaunchKey) {
+        batch.update(doc(db, 'launch_keys', cleanLaunchKey), {
+          status: 'used',
+          usedByUid: currentUser.uid,
+          usedByEmail: ownerEmailLower,
+          usedTournamentId: newId,
+          usedTournamentName: sanitizedBase.name.slice(0, 200),
+          usedAt: nowIso,
         });
       }
-
-      if (useLeague && useLeague.licenseStatus === 'active' && !callerIsSuperAdmin) {
-        if (consumeLeagueCredit) {
-          batch.update(doc(db, 'leagues', useLeague.id), {
-            tournamentCredits: Math.max(0, useLeague.tournamentCredits - 1),
-            tournamentsCreatedCount: useLeague.tournamentsCreatedCount + 1,
-            updatedAt: nowIso,
-          });
-        } else if (!consumePersonalCredit && useLeague.billingModel === 'invoice') {
-          batch.update(doc(db, 'leagues', useLeague.id), {
-            tournamentsCreatedCount: useLeague.tournamentsCreatedCount + 1,
-            unbilledFeesCents: useLeague.unbilledFeesCents + useLeague.perTournamentFeeCents,
-            updatedAt: nowIso,
-          });
-        }
-      }
-
       await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `tournaments/${newId}`);
@@ -2997,7 +2910,10 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   // Create a brand new multi-tenant tournament owned by the signed-in Firebase user
-  const createTournament = async (input: CreateTournamentInput): Promise<TournamentData> => {
+  const createTournament = async (
+    input: CreateTournamentInput,
+    launchKey?: string
+  ): Promise<TournamentData> => {
     const nowIso = new Date().toISOString();
     const overrides: Partial<TournamentData> = {
       id: 'new-tournament',
@@ -3029,14 +2945,21 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         );
 
     generated.logoUrl = (input.logoUrl || '').trim();
-    return await persistNewTournamentToCloud(generated);
+    return await persistNewTournamentToCloud(generated, { launchKey });
   };
 
-  const uploadPreviewDraft = async (draftId?: string): Promise<TournamentData> => {
+  const uploadPreviewDraft = async (
+    draftId?: string,
+    launchKey?: string
+  ): Promise<TournamentData> => {
     let targetDraftId = draftId || activePreviewDraftIdRef.current;
     let draftTournament: TournamentData | null = null;
 
-    if (isPreviewModeRef.current && previewTournamentRef.current && (!draftId || draftId === activePreviewDraftIdRef.current)) {
+    if (
+      isPreviewModeRef.current &&
+      previewTournamentRef.current &&
+      (!draftId || draftId === activePreviewDraftIdRef.current)
+    ) {
       const saved = saveCurrentPreviewDraft();
       draftTournament = saved?.tournament || previewTournamentRef.current;
       targetDraftId = saved?.draftId || targetDraftId;
@@ -3053,6 +2976,7 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     return await persistNewTournamentToCloud(draftTournament, {
       consumeDraftId: targetDraftId,
+      launchKey,
     });
   };
 
@@ -3550,6 +3474,8 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setLicenseCodes([]);
     setBillingLedger([]);
     setBillingRequests([]);
+    setLaunchKeys([]);
+    setLaunchKeysError(null);
     setAllSiteTournaments([]);
     setHomeView('hub');
   };
@@ -4188,6 +4114,86 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
       await batch.commit();
       return { ok: true };
+    } catch (err) {
+      return { ok: false, error: extractSaveErrorMessage(err) };
+    }
+  };
+
+  const generateLaunchKey = async (
+    rawLabel?: string
+  ): Promise<{ ok: boolean; launchKey?: LaunchKey; error?: string }> => {
+    if (!isSuperAdmin) {
+      return { ok: false, error: 'Only the main site administrator can generate launch keys.' };
+    }
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const makeSegment = () => {
+      let s = '';
+      for (let i = 0; i < 4; i++) {
+        s += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return s;
+    };
+    const generatedKey = `SB-${makeSegment()}-${makeSegment()}`;
+    const cleanLabel = (rawLabel || '').trim().slice(0, 120);
+    const payload: LaunchKey = {
+      key: generatedKey,
+      ...(cleanLabel ? { label: cleanLabel } : {}),
+      status: 'active',
+      createdBy: userEmailLower,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      await setDoc(doc(db, 'launch_keys', generatedKey), payload);
+      setLaunchKeysError(null);
+      return { ok: true, launchKey: payload };
+    } catch (err) {
+      return { ok: false, error: extractSaveErrorMessage(err) };
+    }
+  };
+
+  const deleteLaunchKey = async (key: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!isSuperAdmin) {
+      return { ok: false, error: 'Only the main site administrator can delete launch keys.' };
+    }
+    const cleanKey = normalizeLaunchKeyValue(key);
+    if (!cleanKey) return { ok: false, error: 'Invalid launch key.' };
+    try {
+      await deleteDoc(doc(db, 'launch_keys', cleanKey));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: extractSaveErrorMessage(err) };
+    }
+  };
+
+  const validateLaunchKey = async (
+    rawKey: string
+  ): Promise<{ ok: boolean; launchKey?: LaunchKey; error?: string }> => {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !currentUser.emailVerified) {
+      return { ok: false, error: 'Sign in with Google first to verify your launch key.' };
+    }
+    const cleanKey = normalizeLaunchKeyValue(rawKey);
+    if (cleanKey.length < 6) {
+      return { ok: false, error: 'Enter a valid launch key (for example: SB-XXXX-XXXX).' };
+    }
+
+    try {
+      const snap = await getDoc(doc(db, 'launch_keys', cleanKey));
+      if (!snap.exists()) {
+        return {
+          ok: false,
+          error: `Launch key "${cleanKey}" was not found. Contact ${MAIN_SITE_ADMIN_EMAIL} for a key.`,
+        };
+      }
+      const data = snap.data() as LaunchKey;
+      if (data.status !== 'active') {
+        return {
+          ok: false,
+          error: `Launch key "${cleanKey}" has already been used. Contact ${MAIN_SITE_ADMIN_EMAIL} for a new key.`,
+        };
+      }
+      return { ok: true, launchKey: data };
     } catch (err) {
       return { ok: false, error: extractSaveErrorMessage(err) };
     }
@@ -5952,6 +5958,11 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         updateApprovedCreatorLeague,
         grantCreatorCredits,
         removeApprovedCreator,
+        launchKeys,
+        launchKeysError,
+        generateLaunchKey,
+        deleteLaunchKey,
+        validateLaunchKey,
         validateLicenseCode,
         saveLicenseCode,
         toggleLicenseCodeActive,

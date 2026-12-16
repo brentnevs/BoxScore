@@ -117,6 +117,19 @@ export interface BillingRequest {
   resolvedBy?: string;
 }
 
+export interface LaunchKey {
+  key: string;
+  label?: string;
+  status: 'active' | 'used';
+  createdBy: string;
+  createdAt: string;
+  usedByUid?: string;
+  usedByEmail?: string;
+  usedTournamentId?: string;
+  usedTournamentName?: string;
+  usedAt?: string;
+}
+
 export function formatCurrencyCents(cents: number, currency: BillingCurrency = 'CAD'): string {
   const safe = Number.isFinite(cents) ? cents / 100 : 0;
   try {

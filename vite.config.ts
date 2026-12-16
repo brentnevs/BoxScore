@@ -10,7 +10,10 @@ function resolveBasePath(): string {
       explicitBase.startsWith('/') || explicitBase === './' ? explicitBase : `/${explicitBase}`;
     return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
   }
-  return './';
+  if (process.env.GITHUB_PAGES === 'true') {
+    return './';
+  }
+  return '/';
 }
 
 export default defineConfig(() => {

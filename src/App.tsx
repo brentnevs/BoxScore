@@ -19,7 +19,7 @@ import { AdminTeamModal } from './components/AdminTeamModal';
 import { ExportResultsModal } from './components/ExportResultsModal';
 import { ShareModal } from './components/ShareModal';
 import { Match, PoolId } from './types/tournament';
-import { ShieldCheck, Lock, CheckCircle2, Home, Trophy, Eye, ArrowLeft, UploadCloud, Save, SlidersHorizontal } from 'lucide-react';
+import { ShieldCheck, Lock, CheckCircle2, Home, Trophy, Eye, UploadCloud, Save, SlidersHorizontal, KeyRound, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { extractSaveErrorMessage } from './context/TournamentContext';
 
@@ -29,14 +29,12 @@ function TournamentApp() {
     homeView,
     isPreviewMode,
     activePreviewDraftId,
-    previewLastSavedAt,
     saveCurrentPreviewDraft,
     uploadPreviewDraft,
     exitTournamentPreview,
     openTournament,
     isAuthenticated,
     loginWithGoogle,
-    canCreateTournament,
     siteDefaults,
     goHome,
     tournamentNotFound,
@@ -49,6 +47,59 @@ function TournamentApp() {
   const [activeTab, setActiveTab] = useState<TabKey>('standings');
   const [isUploadingDraft, setIsUploadingDraft] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isLaunchKeyModalOpen, setIsLaunchKeyModalOpen] = useState(false);
+  const [previewLaunchKey, setPreviewLaunchKey] = useState('');
+  const [launchKeyModalError, setLaunchKeyModalError] = useState<string | null>(null);
+
+  const handleTriggerUploadLive = async () => {
+    setUploadError(null);
+    setLaunchKeyModalError(null);
+    saveCurrentPreviewDraft();
+
+    if (!isAuthenticated) {
+      const ok = await loginWithGoogle();
+      if (!ok) {
+        setUploadError('Sign in with Google to upload your tournament live.');
+        return;
+      }
+    }
+
+    if (isSuperAdmin) {
+      setIsUploadingDraft(true);
+      try {
+        const created = await uploadPreviewDraft(activePreviewDraftId || undefined);
+        openTournament(created.id);
+      } catch (err) {
+        setUploadError(extractSaveErrorMessage(err));
+      } finally {
+        setIsUploadingDraft(false);
+      }
+      return;
+    }
+
+    setIsLaunchKeyModalOpen(true);
+  };
+
+  const handleConfirmLaunchKeyUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLaunchKeyModalError(null);
+    if (!previewLaunchKey.trim()) {
+      setLaunchKeyModalError('Enter your single-use launch key.');
+      return;
+    }
+
+    setIsUploadingDraft(true);
+    try {
+      const created = await uploadPreviewDraft(activePreviewDraftId || undefined, previewLaunchKey);
+      setIsLaunchKeyModalOpen(false);
+      setPreviewLaunchKey('');
+      openTournament(created.id);
+    } catch (err) {
+      setLaunchKeyModalError(extractSaveErrorMessage(err));
+    } finally {
+      setIsUploadingDraft(false);
+    }
+  };
 
   // Modals state
   const [isLoginOpen, setIsLoginOpen] = useState<boolean>(false);
@@ -185,6 +236,8 @@ function TournamentApp() {
         onOpenShare={() => {
           if (!isPreviewMode) setIsShareOpen(true);
         }}
+        onLaunchTournament={handleTriggerUploadLive}
+        isLaunchingTournament={isUploadingDraft}
       />
 
       <Navigation
@@ -197,22 +250,13 @@ function TournamentApp() {
 
       {isPreviewMode && (
         <div className="bg-sky-50 border-b border-sky-200 text-slate-900">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex items-start sm:items-center gap-2.5 text-xs">
-              <Eye className="w-4 h-4 text-sky-700 shrink-0 mt-0.5 sm:mt-0" />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 text-xs">
+              <Eye className="w-4 h-4 text-sky-700 shrink-0" />
               <div>
-                <span className="font-bold text-[#0b2341]">
-                  Setup Preview Mode (Scoring Locked Until Upload)
-                </span>{' '}
+                <span className="font-bold text-[#0b2341]">Setup Preview</span>
                 <span className="text-slate-600">
-                  Add teams, upload logos, customize branding, tiebreakers, courts, and schedule times. Match score entry unlocks once you upload live. Auto-saved locally
-                  {previewLastSavedAt
-                    ? ` (${new Date(previewLastSavedAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })})`
-                    : ''}
-                  .
+                  {' '}· Customize teams, courts, logos, and tiebreakers free before going live.
                 </span>
                 {uploadError && (
                   <div className="mt-1 text-rose-700 font-semibold">{uploadError}</div>
@@ -252,49 +296,15 @@ function TournamentApp() {
                 Back to Studio
               </button>
 
-              {isAuthenticated && (canCreateTournament || isSuperAdmin) ? (
-                <button
-                  type="button"
-                  disabled={isUploadingDraft}
-                  onClick={async () => {
-                    setUploadError(null);
-                    setIsUploadingDraft(true);
-                    try {
-                      const created = await uploadPreviewDraft(activePreviewDraftId || undefined);
-                      openTournament(created.id);
-                    } catch (err) {
-                      setUploadError(extractSaveErrorMessage(err));
-                    } finally {
-                      setIsUploadingDraft(false);
-                    }
-                  }}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0b2341] hover:bg-[#07172b] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                >
-                  <UploadCloud className="w-3.5 h-3.5 text-sky-400" />
-                  <span>{isUploadingDraft ? 'Uploading Live...' : 'Upload Tournament Live'}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    saveCurrentPreviewDraft();
-                    if (!isAuthenticated) {
-                      const ok = await loginWithGoogle();
-                      if (!ok) {
-                        exitTournamentPreview({ openBilling: true });
-                        return;
-                      }
-                    }
-                    exitTournamentPreview({
-                      openBilling: true,
-                    });
-                  }}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Save &amp; View Options</span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={isUploadingDraft}
+                onClick={handleTriggerUploadLive}
+                className="px-3.5 py-1.5 rounded-lg bg-[#0b2341] hover:bg-[#07172b] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              >
+                <UploadCloud className="w-3.5 h-3.5 text-sky-400" />
+                <span>{isUploadingDraft ? 'Launching...' : 'Launch Tournament'}</span>
+              </button>
             </div>
           </div>
         </div>
@@ -405,15 +415,10 @@ function TournamentApp() {
                 <span>·</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    saveCurrentPreviewDraft();
-                    exitTournamentPreview({
-                      openBilling: !canCreateTournament && !isSuperAdmin,
-                    });
-                  }}
+                  onClick={handleTriggerUploadLive}
                   className="text-[#0b2341] hover:underline font-bold"
                 >
-                  {canCreateTournament || isSuperAdmin ? 'Upload Tournament Live' : 'Save & View Options'}
+                  Launch Tournament
                 </button>
               </>
             ) : (
@@ -506,6 +511,97 @@ function TournamentApp() {
         onClose={() => setIsExportOpen(false)}
         onExported={(msg) => setTeamSaveToast(msg)}
       />
+
+      {isPreviewMode && isLaunchKeyModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="launch-key-modal-title"
+        >
+          <form
+            onSubmit={handleConfirmLaunchKeyUpload}
+            className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-[#0b2341]" />
+                <h2
+                  id="launch-key-modal-title"
+                  className="font-display text-lg font-extrabold text-[#0b2341]"
+                >
+                  Enter Tournament Launch Key
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsLaunchKeyModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Enter your single-use launch key to publish this tournament live. Need a key? Contact{' '}
+              <a
+                href="mailto:brent.nevills@gmail.com?subject=ScoreBox%20Tournament%20Launch%20Key"
+                className="font-semibold text-sky-700 hover:underline"
+              >
+                brent.nevills@gmail.com
+              </a>
+              .
+            </p>
+
+            <div>
+              <label
+                htmlFor="preview-launch-key-input"
+                className="block text-xs font-bold text-slate-700 mb-1.5"
+              >
+                Single-Use Launch Key
+              </label>
+              <input
+                id="preview-launch-key-input"
+                type="text"
+                autoFocus
+                required
+                value={previewLaunchKey}
+                onChange={(e) => {
+                  setPreviewLaunchKey(e.target.value.toUpperCase());
+                  setLaunchKeyModalError(null);
+                }}
+                placeholder="SB-XXXX-XXXX"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold tracking-wider uppercase text-[#0b2341] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white"
+              />
+            </div>
+
+            {launchKeyModalError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                {launchKeyModalError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsLaunchKeyModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isUploadingDraft}
+                className="px-5 py-2 rounded-xl bg-[#0b2341] hover:bg-[#07172b] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5"
+              >
+                <UploadCloud className="w-3.5 h-3.5 text-sky-400" />
+                <span>{isUploadingDraft ? 'Uploading Live...' : 'Verify & Upload Live'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {teamSaveToast && (
         <div

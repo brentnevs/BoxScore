@@ -356,6 +356,7 @@ export interface TournamentData {
   ownerUid?: string;
   ownerEmail?: string;
   collaboratorEmails?: string[];
+  launchKey?: string;
 }
 
 export interface TournamentSummary {

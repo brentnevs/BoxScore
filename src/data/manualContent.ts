@@ -58,7 +58,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
       },
       {
         phase: '3. Go Live',
-        task: 'Sign in with Google, complete your plan or code, and click Upload Live.',
+        task: 'Sign in with Google, enter your single-use launch key from brent.nevills@gmail.com, and click Upload Live.',
       },
       {
         phase: '4. Prep Day 1',
@@ -71,7 +71,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
     ],
     steps: [
       {
-        heading: 'Test and customize everything free before paying',
+        heading: 'Test and customize everything free before launching live',
         where: 'Home Page > Make Your Tournament > Preview Tournament Setup',
         actions: [
           'Click **Make Your Tournament** (or **Build & Preview Setup**) on the home page.',
@@ -81,11 +81,11 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         ],
       },
       {
-        heading: 'Unlock live publishing when you are ready',
+        heading: 'Get your single-use launch key and publish live',
         where: 'Email brent.nevills@gmail.com',
         actions: [
-          'Contact **brent.nevills@gmail.com** for pricing and options.',
-          'Once organizer access is enabled on your Google account, sign in and click **Upload Live** to publish your saved draft.',
+          'Contact **brent.nevills@gmail.com** for pricing, options, and a single-use tournament launch key (a new key is required for each tournament).',
+          'Sign in with Google and enter your launch key when clicking **Launch Tournament** or **Upload Tournament Live**.',
         ],
       },
       {
@@ -154,21 +154,21 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         ],
       },
       {
-        heading: 'Contact for pricing and options, then upload live',
-        where: 'Design Studio > Organizer Access & Licensing',
+        heading: 'Enter your single-use launch key to go live',
+        where: 'Design Studio Launch Card | Setup Preview Banner | Saved Preview Drafts',
         actions: [
-          'Contact **brent.nevills@gmail.com** for pricing and options, and share the Google email you will use to sign in.',
-          'Click **Sign in with Google** in **Design Studio**.',
-          'Once your account is unlocked, open **Saved Preview Drafts** under **My Tournaments** and click **Upload Live**.',
+          'Request a single-use launch key from **brent.nevills@gmail.com** (each live tournament requires its own new key).',
+          'Sign in with Google in **Design Studio** or inside **Setup Preview**.',
+          'Paste your launch key (for example, SB-XXXX-XXXX) and click **Launch Tournament** or **Upload Tournament Live** to publish.',
         ],
       },
     ],
     whatHappensAuto: [
       'Your preview setup auto-saves in your browser so refreshing the page will not lose your draft.',
-      'Once your account is enabled, Saved Preview Drafts let you publish with a single click.',
+      'Once your launch key is verified, your key is redeemed automatically and your live tournament link opens right away.',
     ],
     tips: [
-      'Already have tournament credits or an active license? Click Upload Tournament Live right inside the blue preview banner.',
+      'Already have a launch key? Click Upload Tournament Live inside the preview banner and enter your key.',
       'Want to keep editing a saved preview later? Click Resume Preview under Saved Preview Drafts.',
     ],
   },
@@ -546,9 +546,9 @@ export const MANUAL_SECTIONS: ManualSection[] = [
           'Yes. Click the match, switch it back to Live (In Progress) or click Clear then Confirm Clear, and save. Standings and brackets automatically undo.',
       },
       {
-        question: 'I paid or entered a code. How do I publish my Saved Preview Draft?',
+        question: 'How do I get a launch key and publish my Saved Preview Draft?',
         answer:
-          'Open Design Studio > My Tournaments, find your event under Saved Preview Drafts, and click Upload Live (or click Resume Preview and then Upload Tournament Live).',
+          'Email brent.nevills@gmail.com for pricing, options, and a single-use launch key (each new tournament needs a new key). Once you have your key, click Upload Tournament Live right inside Setup Preview or paste it into your Saved Preview Draft card under My Tournaments and click Upload Live.',
       },
       {
         question: 'How do tiebreaker play-in games (15-point challenge matches) work?',

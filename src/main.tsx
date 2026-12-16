@@ -44,9 +44,14 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             <h2 className="text-xl font-black text-[#0b2341] mb-2">
               ScoreBox
             </h2>
-            <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+            <p className="text-xs text-slate-600 mb-3 leading-relaxed">
               The tournament portal encountered a momentary display issue. Click below to refresh the live schedule and standings.
             </p>
+            {this.state.error?.message && (
+              <p className="text-[11px] font-mono text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-5 break-words">
+                {this.state.error.message}
+              </p>
+            )}
             <div className="flex flex-col gap-2">
               <button
                 onClick={() => window.location.reload()}

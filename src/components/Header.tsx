@@ -11,9 +11,9 @@ import {
   MapPin,
   Share2,
   Check,
-  Radio,
   Settings,
   ArrowLeft,
+  ArrowRight,
   Eye,
 } from 'lucide-react';
 
@@ -22,12 +22,16 @@ interface HeaderProps {
   onOpenRegulations: () => void;
   onOpenExport: () => void;
   onOpenShare: () => void;
+  onLaunchTournament?: () => void;
+  isLaunchingTournament?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   onOpenRegulations,
   onOpenExport,
   onOpenShare,
+  onLaunchTournament,
+  isLaunchingTournament = false,
 }) => {
   const {
     tournament,
@@ -37,14 +41,10 @@ export const Header: React.FC<HeaderProps> = ({
     isPreviewMode,
     saveCurrentPreviewDraft,
     exitTournamentPreview,
-    canCreateTournament,
     siteDefaults,
     goHome,
     openSiteAdminSettings,
     logout,
-    isCloudConnected,
-    cloudStatus,
-    cloudError,
   } = useTournament();
 
   const [quickCopied, setQuickCopied] = useState(false);
@@ -102,18 +102,23 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    exitTournamentPreview({
-                      openBilling: !canCreateTournament && !isSuperAdmin,
-                    })
-                  }
-                  className="px-2.5 py-1 rounded-md bg-[#0b2341] hover:bg-[#07172b] text-white text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap"
+                  onClick={() => exitTournamentPreview()}
+                  className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold flex items-center gap-1 transition-colors whitespace-nowrap"
                 >
-                  <ArrowLeft className="w-3 h-3 text-sky-400" />
-                  <span>
-                    {canCreateTournament || isSuperAdmin ? 'Upload Live' : 'View Options'}
-                  </span>
+                  <ArrowLeft className="w-3 h-3 text-slate-500" />
+                  <span>Back to Studio</span>
                 </button>
+                {onLaunchTournament && (
+                  <button
+                    type="button"
+                    disabled={isLaunchingTournament}
+                    onClick={onLaunchTournament}
+                    className="px-3 py-1 rounded-md bg-[#0b2341] hover:bg-[#07172b] disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap"
+                  >
+                    <span>{isLaunchingTournament ? 'Launching...' : 'Launch Tournament'}</span>
+                    <ArrowRight className="w-3 h-3 text-sky-400" />
+                  </button>
+                )}
               </>
             ) : (
               <button
@@ -170,40 +175,6 @@ export const Header: React.FC<HeaderProps> = ({
                       <span>{tournament.location}</span>
                     </span>
                   </>
-                )}
-                {!isPreviewMode && (
-                  isCloudConnected ? (
-                    <>
-                      <span className="opacity-40">·</span>
-                      <span
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300"
-                        title="Connected to live Firestore cloud database across all devices"
-                      >
-                        <Radio className="w-3 h-3 text-emerald-400" />
-                        <span>Live Sync</span>
-                      </span>
-                    </>
-                  ) : cloudStatus === 'quota_exceeded' ? (
-                    <>
-                      <span className="opacity-40">·</span>
-                      <span
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300"
-                        title={cloudError || 'Cloud database daily read quota reached (resets tomorrow)'}
-                      >
-                        <span>Cloud Quota Reached</span>
-                      </span>
-                    </>
-                  ) : cloudStatus === 'error' ? (
-                    <>
-                      <span className="opacity-40">·</span>
-                      <span
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-300"
-                        title={cloudError || 'Cloud connection error'}
-                      >
-                        <span>Cloud Offline</span>
-                      </span>
-                    </>
-                  ) : null
                 )}
               </div>
             </div>
