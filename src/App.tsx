@@ -39,7 +39,6 @@ function TournamentApp() {
     canCreateTournament,
     siteDefaults,
     goHome,
-    openDesignPage,
     tournamentNotFound,
     isLoading,
     tournament,
@@ -421,10 +420,10 @@ function TournamentApp() {
               <>
                 <button
                   type="button"
-                  onClick={() => openDesignPage({ section: 'create' })}
-                  className="hover:text-sky-700 transition-colors font-medium"
+                  onClick={() => goHome()}
+                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-sky-300 text-[#0b2341] font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
-                  Create a Tournament
+                  Want to host your own tournament?
                 </button>
                 <span>·</span>
                 <button
