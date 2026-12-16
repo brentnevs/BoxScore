@@ -206,7 +206,7 @@ function TournamentApp() {
                   Setup Preview Mode (Scoring Locked Until Upload)
                 </span>{' '}
                 <span className="text-slate-600">
-                  Add teams, upload logos, customize branding, tiebreakers, courts, and schedule times. Match score entry unlocks once you pay and upload live. Auto-saved locally
+                  Add teams, upload logos, customize branding, tiebreakers, courts, and schedule times. Match score entry unlocks once you upload live. Auto-saved locally
                   {previewLastSavedAt
                     ? ` (${new Date(previewLastSavedAt).toLocaleTimeString([], {
                         hour: '2-digit',
@@ -293,7 +293,7 @@ function TournamentApp() {
                   className="px-3.5 py-1.5 rounded-lg bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Save &amp; Pay to Upload</span>
+                  <span>Save &amp; View Options</span>
                 </button>
               )}
             </div>
@@ -414,7 +414,7 @@ function TournamentApp() {
                   }}
                   className="text-[#0b2341] hover:underline font-bold"
                 >
-                  {canCreateTournament || isSuperAdmin ? 'Upload Tournament Live' : 'Pay & Upload Draft'}
+                  {canCreateTournament || isSuperAdmin ? 'Upload Tournament Live' : 'Save & View Options'}
                 </button>
               </>
             ) : (

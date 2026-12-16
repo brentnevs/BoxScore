@@ -1498,13 +1498,7 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const licenseBlockReason = useMemo<string | null>(() => {
     if (!isAuthenticated || isSuperAdmin) return null;
     if (creatorAccessMode !== 'open' && !isSelfApprovedCreator) {
-      return `Purchase an Individual Pass (${formatCurrencyCents(
-        billingConfig.defaultIndividualTournamentFeeCents,
-        billingConfig.currency
-      )} per tournament, no organization license required), redeem an Org Licensing Code (${formatCurrencyCents(
-        billingConfig.defaultPerTournamentFeeCents,
-        billingConfig.currency
-      )}), or apply for an Organization License.`;
+      return 'Contact brent.nevills@gmail.com for pricing and options.';
     }
     if (!billingConfig.enforceLicensing) return null;
 
@@ -1514,41 +1508,22 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (myLeague) {
       if (myLeague.licenseStatus !== 'active') {
         if ((myCreatorRecord?.tournamentCredits ?? 0) >= 1) return null;
-        return `Your organization license (${myLeague.name}) is currently ${myLeague.licenseStatus}. Renew the annual license, use a licensing code, or purchase an Individual Pass.`;
+        return `Your organization license (${myLeague.name}) is currently ${myLeague.licenseStatus}. Contact brent.nevills@gmail.com for pricing and options.`;
       }
       if (myLeague.licenseExpiresAt && myLeague.licenseExpiresAt < todayStr) {
         if ((myCreatorRecord?.tournamentCredits ?? 0) >= 1) return null;
-        return `${myLeague.name} annual license expired on ${myLeague.licenseExpiresAt}. Renew the annual license or pay per tournament.`;
+        return `${myLeague.name} annual license expired on ${myLeague.licenseExpiresAt}. Contact brent.nevills@gmail.com for pricing and options.`;
       }
       if ((myCreatorRecord?.tournamentCredits ?? 0) >= 1) return null;
       if (myLeague.billingModel === 'credits' && myLeague.tournamentCredits < 1) {
-        return `${myLeague.name} holds an Organization License — each tournament requires paying the ${formatCurrencyCents(
-          myLeague.perTournamentFeeCents,
-          billingConfig.currency
-        )} per-tournament fee (0 credits left). Buy tournament credits or enter a licensing code.`;
+        return `${myLeague.name} has 0 tournament credits remaining. Contact brent.nevills@gmail.com for pricing and options.`;
       }
       return null;
     }
 
     if ((myCreatorRecord?.tournamentCredits ?? 0) >= 1) return null;
 
-    if (isSelfApprovedCreator) {
-      return `You have 0 tournament credits remaining. Purchase an Individual Pass (${formatCurrencyCents(
-        billingConfig.defaultIndividualTournamentFeeCents,
-        billingConfig.currency
-      )}) or enter an Org Licensing Code (${formatCurrencyCents(
-        billingConfig.defaultPerTournamentFeeCents,
-        billingConfig.currency
-      )}) to create another tournament.`;
-    }
-
-    return `Purchase an Individual Pass (${formatCurrencyCents(
-      billingConfig.defaultIndividualTournamentFeeCents,
-      billingConfig.currency
-    )}), or enter an Org Licensing Code (${formatCurrencyCents(
-      billingConfig.defaultPerTournamentFeeCents,
-      billingConfig.currency
-    )}) to unlock tournament creation.`;
+    return 'Contact brent.nevills@gmail.com for pricing and options.';
   }, [
     isAuthenticated,
     isSuperAdmin,
@@ -1557,9 +1532,6 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     myCreatorRecord?.unlimitedAccess,
     myCreatorRecord?.tournamentCredits,
     billingConfig.enforceLicensing,
-    billingConfig.defaultPerTournamentFeeCents,
-    billingConfig.defaultIndividualTournamentFeeCents,
-    billingConfig.currency,
     myLeague,
   ]);
 
@@ -2717,18 +2689,12 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         if (enforceLic && !hasPersonalCredits && !hasUnlimited) {
           if (!activeLeagueForBilling) {
             throw new Error(
-              `You have 0 tournament credits remaining. Purchase an Individual Pass (${formatCurrencyCents(
-                billingConfig.defaultIndividualTournamentFeeCents,
-                billingConfig.currency
-              )}) or enter a licensing code (${formatCurrencyCents(
-                billingConfig.defaultPerTournamentFeeCents,
-                billingConfig.currency
-              )}) to upload.`
+              'You have 0 tournament credits remaining. Contact brent.nevills@gmail.com for pricing and options.'
             );
           }
           if (activeLeagueForBilling.licenseStatus !== 'active') {
             throw new Error(
-              `Your organization license (${activeLeagueForBilling.name}) is currently ${activeLeagueForBilling.licenseStatus}. Renew the annual license or pay per tournament using a licensing code.`
+              `Your organization license (${activeLeagueForBilling.name}) is currently ${activeLeagueForBilling.licenseStatus}. Contact brent.nevills@gmail.com for pricing and options.`
             );
           }
           if (
@@ -2736,7 +2702,7 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             activeLeagueForBilling.licenseExpiresAt < todayStr
           ) {
             throw new Error(
-              `${activeLeagueForBilling.name} annual license expired on ${activeLeagueForBilling.licenseExpiresAt}. Renew the license or purchase a tournament credit.`
+              `${activeLeagueForBilling.name} annual license expired on ${activeLeagueForBilling.licenseExpiresAt}. Contact brent.nevills@gmail.com for pricing and options.`
             );
           }
           if (
@@ -5582,7 +5548,7 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   ) => {
     if (isPreviewModeRef.current) {
       throw new Error(
-        'Score entry is disabled in Setup Preview Mode. Purchase and upload live to record match scores.'
+        'Score entry is disabled in Setup Preview Mode. Contact brent.nevills@gmail.com for pricing and options, then upload live to record match scores.'
       );
     }
     const updatedMatches = tournament.matches.map((m) => {
@@ -5761,7 +5727,7 @@ export const TournamentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const resetMatchScore = async (matchId: string) => {
     if (isPreviewModeRef.current) {
       throw new Error(
-        'Score editing is disabled in Setup Preview Mode. Purchase and upload live to record or reset scores.'
+        'Score editing is disabled in Setup Preview Mode. Contact brent.nevills@gmail.com for pricing and options, then upload live to record or reset scores.'
       );
     }
     const updatedMatches = tournament.matches.map((m) => {

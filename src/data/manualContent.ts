@@ -81,12 +81,11 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         ],
       },
       {
-        heading: 'Pick a plan when you are ready to publish live',
-        where: 'Design Studio > Choose Plan & Pay',
+        heading: 'Unlock live publishing when you are ready',
+        where: 'Email brent.nevills@gmail.com',
         actions: [
-          '**Individual Tournament Pass** ($300 default per event): Run standalone events without an organization license.',
-          '**League Member Pass (With Licensing Code)** ($80 default per event): Enter a code given by your league or school association.',
-          '**Annual Organization License** ($1,200/year default): Gives member hosts the $80 rate and includes **hand-testing of your tiebreaker and format** before any tournament.',
+          'Contact **brent.nevills@gmail.com** for pricing and options.',
+          'Once organizer access is enabled on your Google account, sign in and click **Upload Live** to publish your saved draft.',
         ],
       },
       {
@@ -112,10 +111,10 @@ export const MANUAL_SECTIONS: ManualSection[] = [
   {
     id: 'design',
     number: '02',
-    title: 'Design, Preview & Pay',
+    title: 'Design, Preview & Go Live',
     subtitle: 'Customize your initial setup in Design Studio, save drafts, and publish live.',
     summary:
-      'Design Studio lets you customize your tournament name, courts, format, tiebreakers, logo, and colors before paying. You can refine any of these settings later in Convenor Studio too.',
+      'Design Studio lets you customize your tournament name, courts, format, tiebreakers, logo, and colors for free. You can refine any of these settings later in Convenor Studio too.',
     whereToStart: 'Home Page > Make Your Tournament',
     steps: [
       {
@@ -155,19 +154,18 @@ export const MANUAL_SECTIONS: ManualSection[] = [
         ],
       },
       {
-        heading: 'Pay or enter a code, then upload live',
-        where: 'Design Studio > Choose Plan & Pay',
+        heading: 'Contact for pricing and options, then upload live',
+        where: 'Design Studio > Organizer Access & Licensing',
         actions: [
-          'Click **Sign in with Google** (or **Choose Plan & Pay** if signed in).',
-          'Choose **Individual Tournament Pass**, **League Member Pass (With Licensing Code)** (type your code and click **Verify**), or **Annual Organization License**.',
-          'Pay by **Credit / Debit Card** (when enabled), **Interac e-Transfer** to **brent.nevills@gmail.com** (use **Copy Email** and **Copy Memo**), or **Cheque / Mail**.',
-          'Once unlocked, open **Saved Preview Drafts** under **My Tournaments** and click **Upload Live**.',
+          'Contact **brent.nevills@gmail.com** for pricing and options, and share the Google email you will use to sign in.',
+          'Click **Sign in with Google** in **Design Studio**.',
+          'Once your account is unlocked, open **Saved Preview Drafts** under **My Tournaments** and click **Upload Live**.',
         ],
       },
     ],
     whatHappensAuto: [
       'Your preview setup auto-saves in your browser so refreshing the page will not lose your draft.',
-      'Submitting an e-Transfer or Cheque request shows a pending status notice in My Tournaments until confirmed.',
+      'Once your account is enabled, Saved Preview Drafts let you publish with a single click.',
     ],
     tips: [
       'Already have tournament credits or an active license? Click Upload Tournament Live right inside the blue preview banner.',
@@ -476,7 +474,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
     ],
     tips: [
       'Update logos, colors, and rules anytime during the tournament without affecting match scores.',
-      'Annual Organization Licenses include hand-testing of your tiebreaker and format prior to any tournament. Email brent.nevills@gmail.com anytime.',
+      'Need hand-testing of your tiebreaker and format or custom options? Contact brent.nevills@gmail.com for pricing and options.',
     ],
   },
   {

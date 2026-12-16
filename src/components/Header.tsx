@@ -111,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <ArrowLeft className="w-3 h-3 text-sky-400" />
                   <span>
-                    {canCreateTournament || isSuperAdmin ? 'Upload Live' : 'Pay & Upload'}
+                    {canCreateTournament || isSuperAdmin ? 'Upload Live' : 'View Options'}
                   </span>
                 </button>
               </>

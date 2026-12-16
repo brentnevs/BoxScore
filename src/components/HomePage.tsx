@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import {
-  DEFAULT_BILLING_CONFIG,
   DesignPlanTarget,
   useTournament,
 } from '../context/TournamentContext';
-import { formatCurrencyCents } from '../types/billing';
 import { ScoreBoxMark } from './ScoreBoxBrand';
 import { ConvenorManualModal } from './ConvenorManualModal';
-import { ArrowRight, BookOpen, Check, CreditCard, Mail, ShieldCheck, Trophy } from 'lucide-react';
+import { ArrowRight, BookOpen, Mail, ShieldCheck, Trophy } from 'lucide-react';
 import heroArenaImg from '../assets/images/stock_arena_hero.jpg';
 import courtsideTabletImg from '../assets/images/stock_courtside_tablet.jpg';
 import teamHuddleImg from '../assets/images/stock_team_huddle.jpg';
@@ -93,8 +91,6 @@ export const HomePage: React.FC = () => {
     isAuthenticated,
     isSuperAdmin,
     siteDefaults,
-    billingConfig,
-    stripeEnabled,
     myTournaments,
     openDesignPage,
     openSiteAdminSettings,
@@ -108,15 +104,6 @@ export const HomePage: React.FC = () => {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
-
-  const individualFeeCents =
-    billingConfig.defaultIndividualTournamentFeeCents ??
-    DEFAULT_BILLING_CONFIG.defaultIndividualTournamentFeeCents;
-  const perEventCodeFeeCents =
-    billingConfig.defaultPerTournamentFeeCents ??
-    DEFAULT_BILLING_CONFIG.defaultPerTournamentFeeCents;
-  const annualOrgFeeCents =
-    billingConfig.defaultAnnualFeeCents ?? DEFAULT_BILLING_CONFIG.defaultAnnualFeeCents;
 
   const brandName = siteDefaults.hubTitle?.trim() || 'ScoreBox';
 
@@ -222,7 +209,7 @@ export const HomePage: React.FC = () => {
 
               <p className="text-base text-slate-600 leading-relaxed max-w-xl">
                 Build your tournament schedule, brand your draw with custom team logos and
-                colors, and preview your setup free before paying. Publish live to unlock
+                colors, and preview your setup free before going live. Publish live to unlock
                 point-by-point match scoring and zero-login spectator links.
               </p>
 
@@ -240,7 +227,7 @@ export const HomePage: React.FC = () => {
                   onClick={() => scrollToId('pricing')}
                   className="px-5 py-3 text-sm font-semibold text-[#0b2341] bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
-                  View Pricing
+                  Pricing &amp; Options
                 </button>
                 <button
                   type="button"
@@ -270,7 +257,7 @@ export const HomePage: React.FC = () => {
               { value: '2–64 Teams', label: 'Flexible seeded draws & pools' },
               { value: '8 Engines', label: 'Pool play, re-pools & brackets' },
               { value: 'Set-by-Set', label: 'Live scoring once published' },
-              { value: 'Setup Preview', label: 'Configure free before purchase' },
+              { value: 'Setup Preview', label: 'Configure free before publishing' },
             ].map((stat) => (
               <div key={stat.value} className="px-5 py-4">
                 <div className="font-display text-lg font-extrabold text-[#0b2341] tabular-nums">
@@ -387,188 +374,37 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* Streamlined Pricing Section */}
+        {/* Pricing & Options Contact Section */}
         <section id="pricing" className="bg-white border-t border-slate-200 py-14 lg:py-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-sky-700">
-                  Transparent {billingConfig.currency} Licensing
-                </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0b2341] tracking-tight">
-                  Simple pricing for single events or full leagues.
-                </h2>
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-10 text-center space-y-5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-sky-700">
+                Pricing &amp; Licensing
               </div>
-
-              {isSuperAdmin && (
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0b2341] tracking-tight">
+                Contact brent.nevills@gmail.com for pricing and options
+              </h2>
+              <p className="text-sm text-slate-600 max-w-xl mx-auto leading-relaxed">
+                Free Setup Preview Mode is included so you can configure teams, logos, custom
+                tiebreakers, and court schedules before publishing live.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <a
+                  href="mailto:brent.nevills@gmail.com?subject=ScoreBox%20Pricing%20%26%20Options"
+                  className="px-5 py-3 rounded-lg bg-[#0b2341] hover:bg-[#07172b] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <Mail className="w-4 h-4 text-sky-400" />
+                  <span>Contact brent.nevills@gmail.com</span>
+                </a>
                 <button
                   type="button"
-                  onClick={openSiteAdminSettings}
-                  className="text-xs font-bold text-sky-700 hover:text-[#0b2341] underline underline-offset-4 whitespace-nowrap shrink-0 self-start md:self-auto"
+                  onClick={() => openStudioSection('create')}
+                  className="px-5 py-3 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[#0b2341] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
                 >
-                  Edit Pricing in Admin Settings
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-              {/* Plan 1: Individual Tournament */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 flex flex-col justify-between gap-5">
-                <div className="space-y-3">
-                  <div className="text-xs font-semibold text-slate-500">
-                    Single Event · No Organization License
-                  </div>
-                  <h3 className="font-display text-xl font-bold text-[#0b2341]">
-                    Individual Tournament
-                  </h3>
-                  <div className="flex items-baseline gap-1.5 pt-1">
-                    <span className="font-mono tabular-nums text-3xl font-extrabold text-[#0b2341]">
-                      {formatCurrencyCents(individualFeeCents, billingConfig.currency)}
-                    </span>
-                    <span className="text-xs text-slate-500">/ tournament</span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Launch a standalone tournament right away without needing an organization license or code.
-                  </p>
-                </div>
-
-                <ul className="space-y-2 text-xs text-slate-700 border-t border-slate-200 pt-4">
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
-                    <span>Free setup-only preview (no score entry) before paying</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
-                    <span>Custom branding, logos, tiebreakers &amp; live scoreboard</span>
-                  </li>
-                </ul>
-
-                <button
-                  type="button"
-                  onClick={() => openStudioSection('billing', 'individual_tournament')}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold transition-colors whitespace-nowrap"
-                >
-                  Buy Individual Pass
+                  <span>Build &amp; Preview Setup</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
-
-              {/* Plan 2: Licensed Org / Code Rate */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 flex flex-col justify-between gap-5">
-                <div className="space-y-3">
-                  <div className="text-xs font-semibold text-sky-700">
-                    Member Discount · Organization Code
-                  </div>
-                  <h3 className="font-display text-xl font-bold text-[#0b2341]">
-                    Per-Tournament Code Rate
-                  </h3>
-                  <div className="flex items-baseline gap-1.5 pt-1">
-                    <span className="font-mono tabular-nums text-3xl font-extrabold text-[#0b2341]">
-                      {formatCurrencyCents(perEventCodeFeeCents, billingConfig.currency)}
-                    </span>
-                    <span className="text-xs text-slate-500">/ tournament</span>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Lower per-event fee when redeeming a licensing code issued by an athletic organization.
-                  </p>
-                </div>
-
-                <ul className="space-y-2 text-xs text-slate-700 border-t border-slate-200 pt-4">
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
-                    <span>
-                      Saves{' '}
-                      <span className="font-mono tabular-nums font-semibold">
-                        {formatCurrencyCents(
-                          Math.max(0, individualFeeCents - perEventCodeFeeCents),
-                          billingConfig.currency
-                        )}
-                      </span>{' '}
-                      versus standalone event rate
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-sky-700 shrink-0 mt-0.5" />
-                    <span>1-click upload from any saved Setup Preview draft</span>
-                  </li>
-                </ul>
-
-                <button
-                  type="button"
-                  onClick={() => openStudioSection('billing', 'organizer_unlock')}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#0b2341] hover:bg-[#07172b] text-white text-xs font-bold transition-colors whitespace-nowrap"
-                >
-                  Unlock with Organization Code
-                </button>
-              </div>
-
-              {/* Plan 3: Annual Organization License */}
-              <div className="bg-[#0b2341] text-white rounded-xl p-6 flex flex-col justify-between gap-5">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-sky-300">
-                      Organizations &amp; Leagues
-                    </span>
-                  </div>
-                  <h3 className="font-display text-xl font-bold">Annual Organization License</h3>
-
-                  <div className="flex items-baseline gap-1.5 pt-1">
-                    <span className="font-mono tabular-nums text-3xl font-extrabold">
-                      {formatCurrencyCents(annualOrgFeeCents, billingConfig.currency)}
-                    </span>
-                    <span className="text-xs text-slate-300">/ year</span>
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Annual organization license. Each individual tournament still pays the{' '}
-                    {formatCurrencyCents(perEventCodeFeeCents, billingConfig.currency)} member rate.
-                  </p>
-                </div>
-
-                <ul className="space-y-2 text-xs text-slate-200 border-t border-white/15 pt-4">
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
-                    <span>
-                      Tiebreaker &amp; format hand-tested before any tournament so everything runs
-                      seamlessly
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
-                    <span>
-                      Member rate of{' '}
-                      {formatCurrencyCents(perEventCodeFeeCents, billingConfig.currency)} per
-                      tournament
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
-                    <span>Multi-convenor management &amp; consolidated billing</span>
-                  </li>
-                </ul>
-
-                <button
-                  type="button"
-                  onClick={() => openStudioSection('billing', 'new_league')}
-                  className="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-slate-100 text-[#0b2341] text-xs font-bold transition-colors whitespace-nowrap"
-                >
-                  License Organization
-                </button>
-              </div>
-            </div>
-
-            {/* Quiet Payment & Preview Notice */}
-            <div className="border border-slate-200 rounded-xl bg-slate-50 px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-slate-600">
-              <div className="flex items-center gap-2.5">
-                <CreditCard className="w-4 h-4 text-[#0b2341] shrink-0" />
-                <span>
-                  {stripeEnabled ? 'Online card checkout, ' : ''}Interac e-Transfer to{' '}
-                  <strong className="text-[#0b2341]">brent.nevills@gmail.com</strong>, or email for
-                  cheque mailing address.
-                </span>
-              </div>
-              <span className="font-medium text-slate-700">
-                Free Setup Preview included before purchase · Scoring unlocks once uploaded live
-              </span>
             </div>
           </div>
         </section>
